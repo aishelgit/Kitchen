@@ -8,7 +8,8 @@ const CANDLE_MINS = 18;      // Baltimore candle lighting, minutes before sunset
 const HAVDALAH_DEG = 8.5;    // havdalah / tzeit: sun 8.5° below horizon
 const ALIYAH = '2027-07-26';  // aliyah date
 const BINS = {5: 'Trash', 1: 'Recycling'};  // pickup weekday (0=Sun) → what
-const CANDLE_WARN = [30, 15];  // spoken reminders, minutes before candle lighting
+const CANDLE_WARN = [30, 15];
+const NO_HIGHLIGHT = ['Shema (MGA)'];  // listed, but never highlighted as the next zman  // spoken reminders, minutes before candle lighting
 // -----------------------------------------
 
 const homeLoc = new Location(HOME.lat, HOME.lon, false, HOME.tz, HOME.name, 'US');
@@ -83,7 +84,7 @@ function renderHeb(now = new Date()) {
 }
 
 function renderZmanim(now) {
-  const next = state.zmanim.find(r => r[2] > now);
+  const next = state.zmanim.find(r => r[2] > now && !NO_HIGHLIGHT.includes(r[0]));
   $('zlist').innerHTML = state.zmanim.map(([en, he, t]) => {
     const cls = t <= now ? 'past' : (t === next?.[2] ? 'next' : '');
     return `<li class="${cls}"><span class="zt">${esc(tm(t))}</span><span class="zn">${esc(en)}` +
@@ -401,7 +402,7 @@ async function startSlides() {
 function tickSlideInfo(now) {
   if (!document.body.classList.contains('photos')) return;
   $('slideTime').textContent = fmt(now, HOME.tz, {hour: 'numeric', minute: '2-digit'}).toLowerCase();
-  const next = state.zmanim.find(r => r[2] > now);
+  const next = state.zmanim.find(r => r[2] > now && !NO_HIGHLIGHT.includes(r[0]));
   $('slideZman').textContent = next ? `${next[0]} ${tm(next[2])}` : '';
 }
 
