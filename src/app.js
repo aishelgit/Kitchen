@@ -183,9 +183,13 @@ async function loadWeather() {
   }
 }
 
-// ---- Ask Gemini (works inside Fully Kiosk) ----
+// ---- Ask Gemini (needs Fully's "Enable JavaScript Interface" setting) ----
 $('gemini').addEventListener('click', ev => {
-  if (window.fully && fully.startApplication) { ev.preventDefault(); fully.startApplication('com.google.android.apps.bard'); }
+  ev.preventDefault();
+  const hint = $('gemHint');
+  if (!window.fully) { hint.textContent = 'To use this button, turn on Fully Settings → Advanced Web Settings → Enable JavaScript Interface.'; return; }
+  try { fully.startApplication('com.google.android.apps.bard'); hint.textContent = ''; }
+  catch (e) { try { fully.startIntent('intent:#Intent;action=android.intent.action.VOICE_COMMAND;end'); } catch (e2) { hint.textContent = 'Could not open Gemini: ' + e; } }
 });
 
 // ---- main loop ----
