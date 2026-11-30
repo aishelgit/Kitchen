@@ -189,10 +189,13 @@ const WMO = {0: 'Clear', 1: 'Mostly clear', 2: 'Partly cloudy', 3: 'Cloudy', 45:
   71: 'Light snow', 73: 'Snow', 75: 'Heavy snow', 77: 'Snow grains', 80: 'Showers', 81: 'Showers', 82: 'Heavy showers', 85: 'Snow showers', 86: 'Snow showers',
   95: 'Thunderstorms', 96: 'Thunderstorms', 99: 'Thunderstorms'};
 // What to wear, from the average daytime (7am–8pm) "feels like" temperature and rain/snow chances
-function advice(feels, rain, snowy) {
+function advice(feels, rain, snowy, early) {
   const coat = feels <= 32 ? 'Winter coat, hat & gloves' : feels <= 42 ? 'Winter coat' : feels <= 62 ? 'Light jacket' : 'No jacket needed';
   const wet = snowy && rain >= 40 ? 'snow likely' : rain >= 50 ? 'bring an umbrella' : rain >= 30 ? 'maybe an umbrella' : '';
-  return wet ? `${coat} · ${wet}` : coat;
+  const parts = [coat];
+  if (early != null) parts.push(`cold start, feels ${Math.round(early)}° early`);
+  if (wet) parts.push(wet);
+  return parts.join(' · ');
 }
 function renderWeather(w) {
   const h = w.hourly, d = w.daily, today = ymd(new Date(), HOME.tz);
@@ -201,8 +204,14 @@ function renderWeather(w) {
     const feels = idx.reduce((a, k) => a + h.apparent_temperature[k], 0) / (idx.length || 1);
     const rain = Math.max(0, ...idx.map(k => h.precipitation_probability[k] ?? 0));
     const snowy = idx.some(k => [71, 73, 75, 77, 85, 86].includes(h.weather_code[k]));
+    // "Cold start": mornings (7–9am) at least 15° colder than the afternoon peak, and actually chilly.
+    // Shown for tomorrow, and for today only until 10am.
+    const hr = k => +h.time[k].slice(11, 13), at = ks => ks.map(k => h.apparent_temperature[k]);
+    const morning = Math.min(...at(idx.filter(k => hr(k) <= 9))), peak = Math.max(...at(idx.filter(k => hr(k) >= 12 && hr(k) <= 17)));
+    const nowHr = +fmt(new Date(), HOME.tz, {hour: 'numeric', hour12: false});
+    const early = (peak - morning >= 15 && morning <= 45 && (i > 0 || nowHr < 10)) ? morning : null;
     return {label: i === 0 ? 'Today' : 'Tomorrow', hi: Math.round(d.temperature_2m_max[i]), lo: Math.round(d.temperature_2m_min[i]),
-            desc: WMO[d.weather_code[i]] || '', rain, tip: advice(feels, rain, snowy)};
+            desc: WMO[d.weather_code[i]] || '', rain, tip: advice(feels, rain, snowy, early)};
   });
   $('wDays').innerHTML = days.map((x, i) => `<li><span class="wl">${x.label}${i === 0 ? ` · now ${Math.round(w.current.temperature_2m)}°` : ''}</span>
     <b>${x.hi}°<i> / ${x.lo}°</i></b><span class="wd">${esc(x.desc)}${x.rain >= 30 ? ` · ${x.rain}% rain` : ''}</span><em>${esc(x.tip)}</em></li>`).join('');
