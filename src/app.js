@@ -188,9 +188,9 @@ const WMO = {0: 'Clear', 1: 'Mostly clear', 2: 'Partly cloudy', 3: 'Cloudy', 45:
   56: 'Freezing drizzle', 57: 'Freezing drizzle', 61: 'Light rain', 63: 'Rain', 65: 'Heavy rain', 66: 'Freezing rain', 67: 'Freezing rain',
   71: 'Light snow', 73: 'Snow', 75: 'Heavy snow', 77: 'Snow grains', 80: 'Showers', 81: 'Showers', 82: 'Heavy showers', 85: 'Snow showers', 86: 'Snow showers',
   95: 'Thunderstorms', 96: 'Thunderstorms', 99: 'Thunderstorms'};
-// What to wear, from the daytime (7am–8pm) "feels like" low and rain/snow chances
+// What to wear, from the average daytime (7am–8pm) "feels like" temperature and rain/snow chances
 function advice(feels, rain, snowy) {
-  const coat = feels <= 32 ? 'Winter coat, hat & gloves' : feels <= 45 ? 'Winter coat' : feels <= 58 ? 'Light jacket' : 'No jacket needed';
+  const coat = feels <= 32 ? 'Winter coat, hat & gloves' : feels <= 42 ? 'Winter coat' : feels <= 62 ? 'Light jacket' : 'No jacket needed';
   const wet = snowy && rain >= 40 ? 'snow likely' : rain >= 50 ? 'bring an umbrella' : rain >= 30 ? 'maybe an umbrella' : '';
   return wet ? `${coat} · ${wet}` : coat;
 }
@@ -198,7 +198,7 @@ function renderWeather(w) {
   const h = w.hourly, d = w.daily, today = ymd(new Date(), HOME.tz);
   const days = d.time.slice(0, 2).map((date, i) => {
     const idx = h.time.map((t, k) => [t, k]).filter(([t]) => t.startsWith(date) && +t.slice(11, 13) >= 7 && +t.slice(11, 13) <= 20).map(([, k]) => k);
-    const feels = Math.min(...idx.map(k => h.apparent_temperature[k]));
+    const feels = idx.reduce((a, k) => a + h.apparent_temperature[k], 0) / (idx.length || 1);
     const rain = Math.max(0, ...idx.map(k => h.precipitation_probability[k] ?? 0));
     const snowy = idx.some(k => [71, 73, 75, 77, 85, 86].includes(h.weather_code[k]));
     return {label: i === 0 ? 'Today' : 'Tomorrow', hi: Math.round(d.temperature_2m_max[i]), lo: Math.round(d.temperature_2m_min[i]),
