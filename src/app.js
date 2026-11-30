@@ -9,7 +9,7 @@ const HAVDALAH_DEG = 8.5;    // havdalah / tzeit: sun 8.5° below horizon
 const ALIYAH = '2027-07-26';  // aliyah date
 const BINS = {5: 'Trash', 1: 'Recycling'};  // pickup weekday (0=Sun) → what
 const CANDLE_WARN = [30, 15];
-const NO_HIGHLIGHT = ['Shema (MGA)'];  // listed, but never highlighted as the next zman  // spoken reminders, minutes before candle lighting
+const NO_HIGHLIGHT = [];  // zmanim listed but never highlighted as next  // spoken reminders, minutes before candle lighting
 // -----------------------------------------
 
 const homeLoc = new Location(HOME.lat, HOME.lon, false, HOME.tz, HOME.name, 'US');
@@ -33,14 +33,11 @@ function computeDay(now) {
   const day = homeNoon(now);
   const z = new Zmanim(homeLoc, day, false);
   const list = [
-    ['Alot hashachar', 'עלות השחר', z.alotHaShachar()],
     ['Misheyakir', 'משיכיר', z.misheyakir()],
     ['Sunrise', 'הנץ החמה', z.sunrise()],
-    ['Shema (MGA)', 'סוף זמן ק״ש מג״א', z.sofZmanShmaMGA()],
-    ['Shema (GRA)', 'סוף זמן ק״ש גר״א', z.sofZmanShma()],
+    ['Latest Shema', 'סוף זמן ק״ש גר״א', z.sofZmanShma()],
     ['Tefila (GRA)', 'סוף זמן תפילה', z.sofZmanTfilla()],
     ['Chatzot', 'חצות', z.chatzot()],
-    ['Mincha gedola', 'מנחה גדולה', z.minchaGedola()],
     ['Plag hamincha', 'פלג המנחה', z.plagHaMincha()],
     ['Sunset', 'שקיעה', z.sunset()],
     ['Tzeit hakochavim', 'צאת הכוכבים', z.tzeit(HAVDALAH_DEG)],
@@ -268,8 +265,11 @@ async function loadMinyan() {
     const r = await (await fetch(CAL + (CAL.includes('?') ? '&' : '?') + 'minyan=1')).json();
     const now = new Date(), list = (r.minyanim || []).filter(m => new Date(m.start) > new Date(+now - 10 * 6e4));
     if (!list.length) { $('minyan').hidden = true; return; }
-    $('minyanList').innerHTML = list.map((m, i) =>
-      `<li class="${i === 0 ? 'next' : ''}"><b>${esc(tm(new Date(m.start)))}</b> ${esc(m.title)}</li>`).join('');
+    let last = '';
+    $('minyanList').innerHTML = list.map((m, i) => {
+      const label = m.title !== last ? `<li class="lbl">${esc(m.title)}</li>` : ''; last = m.title;
+      return label + `<li class="${i === 0 ? 'next' : ''}">${esc(tm(new Date(m.start)))}</li>`;
+    }).join('');
     $('minyan').hidden = false;
   } catch (e) { $('minyan').hidden = true; }
 }
@@ -291,7 +291,7 @@ function fit() {
   const h = mainEl.scrollHeight;
   if (h > innerHeight) mainEl.style.zoom = Math.floor(innerHeight / h * 100) / 100;
 }
-const fitRo = new ResizeObserver(() => requestAnimationFrame(fit)); fitRo.observe(document.body);
+const fitRo = new ResizeObserver(() => requestAnimationFrame(fit)); fitRo.observe(document.body); document.querySelectorAll('section').forEach(sec => fitRo.observe(sec));
 addEventListener('resize', fit);
 document.fonts && document.fonts.ready.then(fit);
 
