@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kitchen Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@500;700&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, glanceable from across the kitchen — a shul's zmanim board, at home
+   IDEA: the luach board by the door: large hanging times, the next one lit
+   PICTURE: the sun's arc across today, with each zman ticked along it
+   COLOUR and TYPE: Jerusalem limestone, ink, tekhelet blue; Frank Ruhl Libre + Rubik
+   LAYOUT: landscape three columns (clocks+weather | zmanim | Shabbat), stacks on phones */
+:root{color-scheme:light dark;
+  --bg:light-dark(#efe6d4,#14120e);--panel:light-dark(#f8f2e6,#1e1b15);--ink:light-dark(#2b2418,#efe6d4);
+  --soft:light-dark(#7a6d58,#a59a86);--line:light-dark(#dccfb6,#332e25);--blue:light-dark(#22558f,#86afe6);
+  --sun:light-dark(#e0a422,#f2c14e);--olive:light-dark(#5f6b30,#a9b56d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 Rubik,system-ui,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+main{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1.1fr) minmax(0,.95fr);gap:clamp(12px,1.6vw,22px);
+  padding:clamp(12px,2vw,26px);min-height:100%;max-width:1600px;margin:auto}
+section{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:clamp(14px,1.6vw,22px);display:flex;flex-direction:column;gap:14px}
+h2{font:500 14px/1.2 Rubik,sans-serif;color:var(--soft);margin:0}
+.clock{display:flex;align-items:baseline;gap:8px;line-height:1}
+.clock b{font:700 clamp(64px,9vw,128px)/.9 Rubik,sans-serif;letter-spacing:-.03em}
+.clock span{font-size:clamp(20px,2.2vw,30px);color:var(--soft)}
+.date{font-size:clamp(18px,1.7vw,22px);font-weight:500}
+.heb{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;color:var(--soft)}
+.heb [lang=he]{font:700 clamp(22px,2.2vw,28px)/1.1 'Frank Ruhl Libre',serif;color:var(--blue)}
+.jlm{display:flex;align-items:center;gap:14px;border-top:1px solid var(--line);padding-top:14px}
+.jlm .clock b{font-size:clamp(38px,4.4vw,58px)}
+.jlm .where{display:grid;gap:2px}
+.jlm .where strong{font-weight:500}.jlm .where small{color:var(--soft);font-size:15px}
+.dot{width:18px;height:18px;border-radius:50%;flex:none}
+.dot.day{background:var(--sun);box-shadow:0 0 0 5px color-mix(in srgb,var(--sun) 25%,transparent)}
+.dot.night{background:transparent;box-shadow:inset -6px -2px 0 0 var(--blue)}
+#weather{border-top:1px solid var(--line);padding-top:14px;display:grid;grid-template-columns:auto 1fr;gap:4px 16px;align-items:center;margin-top:auto}
+#wNow{font:700 clamp(42px,4.6vw,60px)/1 Rubik,sans-serif;grid-row:span 2}
+#wDesc{font-weight:500}#wHiLo{color:var(--soft);font-size:15px}
+#wDays{grid-column:1/-1;display:flex;gap:10px;list-style:none;margin:8px 0 0;padding:0}
+#wDays li{flex:1;display:grid;justify-items:center;background:var(--bg);border-radius:12px;padding:8px 4px;font-size:15px}
+#wDays b{font-size:18px}#wDays i{font-style:normal;color:var(--soft)}
+#weather.off #wNow,#weather.off #wHiLo,#weather.off #wDays{display:none}
+#weather.off{grid-template-columns:1fr}#weather.off #wDesc{color:var(--soft);font-weight:400;font-size:15px}
+.fig{position:relative;height:clamp(120px,19vh,170px)}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.horizon{stroke:var(--line);stroke-width:2}.track{fill:none;stroke:var(--line);stroke-width:3;stroke-dasharray:2 6;stroke-linecap:round}
+path.done{fill:none;stroke:var(--sun);stroke-width:4;stroke-linecap:round}
+.tick{fill:var(--panel);stroke:var(--soft);stroke-width:2}.tick.done{fill:var(--sun);stroke:var(--sun)}
+.sun{fill:var(--sun)}.glow{fill:var(--sun);opacity:.25}
+.lab{font:13px Rubik,sans-serif;fill:var(--soft)}
+#arcNote{margin:-6px 0 0;text-align:center;color:var(--soft);font-size:15px}
+ul.z{list-style:none;margin:0;padding:0;display:grid}
+ul.z li{display:grid;grid-template-columns:6.4em minmax(0,1fr) auto;gap:12px;align-items:baseline;padding:7px 10px;border-radius:10px}
+.zh{font:500 16px/1.2 'Frank Ruhl Libre',serif;color:var(--soft);white-space:nowrap}
+.zt{font-weight:700;white-space:nowrap;text-align:right}
+.zin{display:block;font-style:normal;font-size:14px;opacity:.9}
+ul.z li.past{opacity:.42}
+ul.z li.next{background:var(--blue);color:#fff}
+ul.z li.next .zh{color:#ffffffd0}
+#zlist li{padding-block:5px}
+.sh h2{color:var(--olive)}
+#shTitle{font:700 clamp(24px,2.4vw,32px)/1.1 'Frank Ruhl Libre',serif;margin:0;text-wrap:balance}
+.sh ul.z li{grid-template-columns:7.6em minmax(0,1fr)}
+.sh ul.z li .zt{text-align:left}
+#upList li.empty{display:block;color:var(--soft)}
+.ask{margin-top:auto;display:flex;align-items:center;justify-content:center;gap:10px;min-height:64px;border-radius:16px;
+  background:var(--ink);color:var(--bg);text-decoration:none;font:500 20px Rubik,sans-serif}
+.ask:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+.ask svg{width:24px;height:24px}
+body.shabbos .ask{display:none}
+#shSub{margin:-8px 0 0;font-size:18px;color:var(--soft)}#shSub:empty{display:none}
+body.shabbos #shTitle{color:var(--blue)}
+.note{font-size:13px;color:var(--soft);margin:0}
+@media(max-width:1000px){main{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.sh{grid-column:1/-1}}
+@media(max-width:640px){main{grid-template-columns:minmax(0,1fr)}.sh{grid-column:auto}.zh{display:none}}
+@media(prefers-reduced-motion:no-preference){ul.z li{transition:background .6s,opacity .6s}}
+</style>
+</head>
+<body>
+<main>
+  <section aria-label="Time and weather">
+    <h2>Baltimore</h2>
+    <div class="clock"><b id="homeT">--:--</b><span id="homeAp"></span></div>
+    <div class="date" id="homeD"></div>
+    <div class="heb"><span id="hebEn"></span><span lang="he" dir="rtl" id="hebHe"></span></div>
+    <div class="jlm">
+      <span class="dot day" id="jlmIcon" aria-hidden="true"></span>
+      <div class="clock"><b id="jlmT">--:--</b><span id="jlmAp"></span></div>
+      <div class="where"><strong>Jerusalem</strong><small id="jlmD"></small></div>
+    </div>
+    <div id="weather" class="off">
+      <div id="wNow"></div><div id="wDesc">Loading weather…</div><div id="wHiLo"></div>
+      <ul id="wDays"></ul>
+    </div>
+  </section>
+
+  <section aria-label="Today's zmanim">
+    <h2>Today's zmanim · 21209</h2>
+    <div class="fig"><svg id="arc" role="img" aria-label="The sun's path today"></svg></div>
+    <p id="arcNote"></p>
+    <ul class="z" id="zlist"></ul>
+  </section>
+
+  <section class="sh" aria-label="Shabbat and coming up">
+    <h2>Shabbat</h2>
+    <h3 id="shTitle"></h3>
+    <p id="shSub"></p>
+    <ul class="z" id="shRows"></ul>
+    <h2>Coming up</h2>
+    <ul class="z" id="upList"></ul>
+    <a class="ask" id="gemini" href="intent://#Intent;package=com.google.android.apps.bard;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;end">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2c.6 5.3 4.7 9.4 10 10-5.3.6-9.4 4.7-10 10-.6-5.3-4.7-9.4-10-10 5.3-.6 9.4-4.7 10-10z"/></svg>
+      Ask Gemini
+    </a>
+    <p class="note">Candle lighting 18 min before sunset · Havdalah and tzeit at 8.5°. Check against your shul's luach.</p>
+  </section>
+</main>
+<script>/*APP*/</script>
+</body>
+</html>
