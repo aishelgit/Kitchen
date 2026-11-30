@@ -93,7 +93,9 @@ function renderZmanim(now) {
 }
 
 // Is "now" inside a candle-lighting → havdalah window?
+const TEST_UNTIL = new URLSearchParams(location.search).get('test') === 'shabbat' ? Date.now() + 3 * 6e4 : 0;
 function shabbatWindow(now) {
+  if (+now < TEST_UNTIL) return {test: true};
   const ev = state.events.filter(e => e.eventTime);
   for (const c of ev.filter(e => e.getDesc() === 'Candle lighting' && e.eventTime <= now)) {
     const h = ev.find(e => e.getDesc() === 'Havdalah' && e.eventTime > c.eventTime);
@@ -306,6 +308,34 @@ function fullyShabbat(on) {
       localStorage.removeItem('kSaver');
     }
   } catch (e) {}
+  fullyShabbat.checked = Date.now();
+}
+// Read Fully's real settings back, so the screen can show whether the switch actually happened
+function fullyState() {
+  try { return {motion: fully.getBooleanSetting('motionDetection'), saver: fully.getStringSetting('timeToScreensaverV2')}; }
+  catch (e) { return null; }
+}
+function renderSys(now) {
+  const el = $('sys'); let msg = '', bad = false;
+  const st = window.fully && fully.getBooleanSetting ? fullyState() : null;
+  if (TEST_UNTIL) {
+    const left = TEST_UNTIL - now;
+    if (!st) { msg = 'Shabbat test: can\'t reach Fully\'s settings — check Enable JavaScript Interface.'; bad = true; }
+    else if (left > 0) {
+      const ok = st.motion === false && st.saver === '0'; bad = !ok;
+      msg = `Shabbat test ${ok ? 'PASSED' : 'FAILED'} — motion detection ${st.motion ? 'ON' : 'OFF'}, screensaver timer ${st.saver}s. Restores in ${Math.ceil(left / 1000)}s.`;
+    } else {
+      const ok = st.motion === true && st.saver !== '0'; bad = !ok;
+      msg = `After Shabbat ${ok ? 'PASSED' : 'FAILED'} — motion detection ${st.motion ? 'ON' : 'OFF'}, screensaver timer ${st.saver}s. Remove "test=shabbat" from the Start URL.`;
+    }
+  } else if (!shabbatWindow(now)) {
+    // Within 3 hours before candle lighting, warn if the automatic switch can't work
+    const c = state.events.find(e => e.getDesc() === 'Candle lighting' && e.eventTime > now);
+    if (c && c.eventTime - now < 3 * 36e5 && (!st || typeof st.motion !== 'boolean')) {
+      msg = 'Heads up: the automatic Shabbat motion-off isn\'t available. Turn off Motion Detection in Fully before candle lighting.'; bad = true;
+    }
+  }
+  el.textContent = msg; el.classList.toggle('bad', bad);
 }
 
 // ---- spoken reminders (Fully text-to-speech; plays through the paired Kitchen Speaker) ----
@@ -373,6 +403,7 @@ function loop() {
   if (ymd(now, HOME.tz) !== state.day) computeDay(now);
   tickClocks(now); tickSlideInfo(now);
   if (now.getSeconds() === 0 || !loop.ran) { renderZmanim(now); renderShabbat(now); renderHeb(now); renderBins(now); loop.ran = true; }
+  if (TEST_UNTIL || now.getSeconds() === 0) { if (TEST_UNTIL) renderShabbat(now); renderSys(now); }
   if (now.getSeconds() % 15 === 0) announce(now);
 }
 loop(); setInterval(loop, 1000);

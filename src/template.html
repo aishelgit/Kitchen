@@ -46,6 +46,7 @@ h2{font:500 14px/1.2 Rubik,sans-serif;color:var(--soft);margin:0}
 .tile small{font-size:13px}
 #fxSpark{width:100%;height:26px;color:var(--blue);margin:2px 0}
 #fx.off #fxRate,#fx.off #fxSpark{display:none}
+#sys{margin:0;border-radius:12px;padding:10px 14px;font-weight:500;background:var(--blue);color:#fff}#sys.bad{background:#b3261e}#sys:empty{display:none}
 #bins{margin:0;background:var(--olive);color:var(--panel);border-radius:12px;padding:10px 14px;font-weight:500}#bins:empty{display:none}
 #calBox{display:flex;flex-direction:column;gap:14px}#calBox[hidden]{display:none}
 #calList li.empty{display:block;color:var(--soft)}
@@ -138,6 +139,7 @@ body.photos #slides{display:block}
   </section>
 
   <section class="sh" aria-label="Shabbat and coming up">
+    <p id="sys" role="status"></p>
     <p id="bins" role="status"></p>
     <h2>Shabbat</h2>
     <h3 id="shTitle"></h3>
