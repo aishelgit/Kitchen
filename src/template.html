@@ -48,6 +48,11 @@ h2{font:500 14px/1.2 Rubik,sans-serif;color:var(--soft);margin:0}
 #fx.off #fxRate,#fx.off #fxSpark{display:none}
 #sys{margin:0;border-radius:12px;padding:10px 14px;font-weight:500;background:var(--blue);color:#fff}#sys.bad{background:#b3261e}#sys:empty{display:none}
 #bins{margin:0;background:var(--olive);color:var(--panel);border-radius:12px;padding:10px 14px;font-weight:500}#bins:empty{display:none}
+.fig+#arcNote{}
+#minyan{margin-top:auto;display:grid;gap:8px;border-top:1px solid var(--line);padding-top:12px}#minyan[hidden]{display:none}
+#minyanList{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+#minyanList li{background:var(--bg);border-radius:10px;padding:5px 10px;font-size:15px;white-space:nowrap}
+#minyanList li b{font-weight:700}#minyanList li.next{background:var(--blue);color:#fff}
 #calBox{display:flex;flex-direction:column;gap:14px}#calBox[hidden]{display:none}
 #calList li.empty{display:block;color:var(--soft)}
 #calList li{grid-template-columns:4.6em minmax(0,1fr);padding-block:3px}
@@ -55,7 +60,7 @@ h2{font:500 14px/1.2 Rubik,sans-serif;color:var(--soft);margin:0}
 #calList li.day:first-child{padding-top:0}
 #calList .zt{text-align:right;font-size:16px}
 #calList .zn{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.3}
-.up{margin-top:auto;border-top:1px solid var(--line);padding-top:12px;display:grid;gap:8px}
+.up{border-top:1px solid var(--line);padding-top:12px;display:grid;gap:8px}
 .up ul.z li{grid-template-columns:7.6em minmax(0,1fr);padding-block:3px}
 .up ul.z li .zt{text-align:left}
 #wNow{font:700 clamp(42px,4.6vw,60px)/1 Rubik,sans-serif;grid-row:span 2}
@@ -135,6 +140,7 @@ body.photos #slides{display:block}
     <div class="fig"><svg id="arc" role="img" aria-label="The sun's path today"></svg></div>
     <p id="arcNote"></p>
     <ul class="z" id="zlist"></ul>
+    <div id="minyan" hidden><h2>Mincha &amp; Maariv · Shomrei Emunah</h2><ul id="minyanList"></ul></div>
     <div class="up"><h2>Coming up</h2><ul class="z" id="upList"></ul></div>
   </section>
 

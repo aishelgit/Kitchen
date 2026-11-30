@@ -261,6 +261,19 @@ async function loadCal() {
   } catch (e) { $('calList').innerHTML = '<li class="empty">Calendar unavailable</li>'; $('calBox').hidden = false; }
 }
 
+// ---- Shomrei Emunah mincha/maariv (from the shul's Google Calendar, via the Apps Script) ----
+async function loadMinyan() {
+  if (!CAL) return;
+  try {
+    const r = await (await fetch(CAL + (CAL.includes('?') ? '&' : '?') + 'minyan=1')).json();
+    const now = new Date(), list = (r.minyanim || []).filter(m => new Date(m.start) > new Date(+now - 10 * 6e4));
+    if (!list.length) { $('minyan').hidden = true; return; }
+    $('minyanList').innerHTML = list.map((m, i) =>
+      `<li class="${i === 0 ? 'next' : ''}"><b>${esc(tm(new Date(m.start)))}</b> ${esc(m.title)}</li>`).join('');
+    $('minyan').hidden = false;
+  } catch (e) { $('minyan').hidden = true; }
+}
+
 // ---- Ask Gemini: opens Gemini already listening (needs Fully's "Enable JavaScript Interface") ----
 $('gemini').addEventListener('click', ev => {
   ev.preventDefault();
@@ -420,5 +433,6 @@ if (PHOTO_MODE && CAL) startSlides();
 loadWeather(); setInterval(loadWeather, 15 * 6e4);
 loadFx(); setInterval(loadFx, 3 * 36e5);
 loadCal(); setInterval(loadCal, 10 * 6e4);
+loadMinyan(); setInterval(loadMinyan, 10 * 6e4);
 // reload once a day at ~3am so the page never goes stale
 setInterval(() => { if (fmt(new Date(), HOME.tz, {hour: 'numeric', minute: '2-digit', hour12: false}) === '03:00') location.reload(); }, 6e4);
