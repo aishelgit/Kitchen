@@ -293,27 +293,34 @@ async function checkUpdate() {
 setInterval(checkUpdate, 10 * 6e4);
 
 // ---- Shabbat: pause Fully's motion detection and photo screensaver, restore after havdalah ----
+const asBool = v => v === true || v === 'true';
 function fullyShabbat(on) {
   if (!window.fully || !fully.setBooleanSetting || fullyShabbat.last === on) return;
   fullyShabbat.last = on;
   try {
     if (on) {
-      const cur = fully.getStringSetting('timeToScreensaverV2');
-      if (cur && cur !== '0') localStorage.setItem('kSaver', cur);
+      if (!localStorage.getItem('kPrev')) {               // remember what to restore after Shabbat
+        localStorage.setItem('kPrev', JSON.stringify({motion: asBool(fully.getBooleanSetting('motionDetection')),
+                                                      saver: String(fully.getStringSetting('timeToScreensaverV2') || '0')}));
+      }
       fully.setBooleanSetting('motionDetection', false);
       fully.setStringSetting('timeToScreensaverV2', '0');
-    } else if (localStorage.getItem('kSaver')) {
-      fully.setStringSetting('timeToScreensaverV2', localStorage.getItem('kSaver'));
-      fully.setBooleanSetting('motionDetection', true);
-      localStorage.removeItem('kSaver');
+    } else {
+      const prev = JSON.parse(localStorage.getItem('kPrev') || 'null');
+      if (prev) {
+        fully.setStringSetting('timeToScreensaverV2', prev.saver);
+        fully.setBooleanSetting('motionDetection', prev.motion);
+        localStorage.removeItem('kPrev');
+      }
     }
-  } catch (e) {}
-  fullyShabbat.checked = Date.now();
+  } catch (e) { fullyShabbat.err = String(e); }
 }
 // Read Fully's real settings back, so the screen can show whether the switch actually happened
 function fullyState() {
-  try { return {motion: fully.getBooleanSetting('motionDetection'), saver: fully.getStringSetting('timeToScreensaverV2')}; }
-  catch (e) { return null; }
+  try {
+    const raw = fully.getBooleanSetting('motionDetection');
+    return {motion: asBool(raw), raw: `${JSON.stringify(raw)} (${typeof raw})`, saver: String(fully.getStringSetting('timeToScreensaverV2'))};
+  } catch (e) { return null; }
 }
 function renderSys(now) {
   const el = $('sys'); let msg = '', bad = false;
@@ -322,16 +329,17 @@ function renderSys(now) {
     const left = TEST_UNTIL - now;
     if (!st) { msg = 'Shabbat test: can\'t reach Fully\'s settings — check Enable JavaScript Interface.'; bad = true; }
     else if (left > 0) {
-      const ok = st.motion === false && st.saver === '0'; bad = !ok;
-      msg = `Shabbat test ${ok ? 'PASSED' : 'FAILED'} — motion detection ${st.motion ? 'ON' : 'OFF'}, screensaver timer ${st.saver}s. Restores in ${Math.ceil(left / 1000)}s.`;
+      const ok = !st.motion && st.saver === '0'; bad = !ok;
+      msg = `Shabbat test ${ok ? 'PASSED' : 'FAILED'} — motion detection ${st.motion ? 'ON' : 'OFF'} [Fully says ${st.raw}], screensaver timer ${st.saver}s.` +
+            (fullyShabbat.err ? ` Error: ${fullyShabbat.err}.` : '') + ` Restores in ${Math.ceil(left / 1000)}s.`;
     } else {
-      const ok = st.motion === true && st.saver !== '0'; bad = !ok;
-      msg = `After Shabbat ${ok ? 'PASSED' : 'FAILED'} — motion detection ${st.motion ? 'ON' : 'OFF'}, screensaver timer ${st.saver}s. Remove "test=shabbat" from the Start URL.`;
+      const ok = st.motion; bad = !ok;
+      msg = `After Shabbat ${ok ? 'PASSED' : 'FAILED'} — motion detection ${st.motion ? 'ON' : 'OFF'} [Fully says ${st.raw}], screensaver timer ${st.saver}s. Remove "test=shabbat" from the Start URL.`;
     }
   } else if (!shabbatWindow(now)) {
     // Within 3 hours before candle lighting, warn if the automatic switch can't work
     const c = state.events.find(e => e.getDesc() === 'Candle lighting' && e.eventTime > now);
-    if (c && c.eventTime - now < 3 * 36e5 && (!st || typeof st.motion !== 'boolean')) {
+    if (c && c.eventTime - now < 3 * 36e5 && !st) {
       msg = 'Heads up: the automatic Shabbat motion-off isn\'t available. Turn off Motion Detection in Fully before candle lighting.'; bad = true;
     }
   }
