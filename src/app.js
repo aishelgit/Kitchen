@@ -8,6 +8,7 @@ const CANDLE_MINS = 18;      // Baltimore candle lighting, minutes before sunset
 const HAVDALAH_DEG = 8.5;    // havdalah / tzeit: sun 8.5° below horizon
 const ALIYAH = '2027-07-26';  // aliyah date
 const BINS = {5: 'Trash', 1: 'Recycling'};  // pickup weekday (0=Sun) → what
+const CANDLE_WARN = [30, 15];  // spoken reminders, minutes before candle lighting
 // -----------------------------------------
 
 const homeLoc = new Location(HOME.lat, HOME.lon, false, HOME.tz, HOME.name, 'US');
@@ -288,12 +289,42 @@ async function checkUpdate() {
 }
 setInterval(checkUpdate, 10 * 6e4);
 
+// ---- spoken reminders (Fully text-to-speech; plays through the paired Kitchen Speaker) ----
+function say(text) {
+  try {
+    if (window.fully && fully.textToSpeech) return fully.textToSpeech(text), true;
+    if (window.speechSynthesis) { speechSynthesis.speak(new SpeechSynthesisUtterance(text)); return true; }
+  } catch (e) {}
+  return false;
+}
+function announce(now) {
+  if (shabbatWindow(now)) return;                              // never during Shabbat / Yom Tov
+  const candles = state.events.filter(e => e.getDesc() === 'Candle lighting' && e.eventTime > now);
+  for (const c of candles) {
+    for (const m of CANDLE_WARN) {
+      const at = +c.eventTime - m * 6e4;
+      if (now >= at && now - at < 90e3) {                      // within 90 seconds after the reminder time
+        const key = 'said-' + at;
+        let done = false; try { done = !!localStorage.getItem(key); } catch (e) {}
+        if (done || announce[key]) continue;
+        announce[key] = 1; try { localStorage.setItem(key, '1'); } catch (e) {}
+        const chanukah = state.events.some(e => (e.getFlags() & flags.CHANUKAH_CANDLES) && ymd(e.getDate().greg(), HOME.tz) === ymd(c.eventTime, HOME.tz));
+        say(`Candle lighting is in ${m} minutes, at ${tm(c.eventTime).replace(' pm', ' P M').replace(' am', ' A M')}.` +
+            (chanukah ? ' Remember to light the Chanukah candles first.' : ''));
+      }
+    }
+  }
+}
+// Tap the Shabbat heading to hear a test announcement (not on Shabbat)
+$('shTitle').addEventListener('click', () => { if (!document.body.classList.contains('shabbos')) say('This is a test of the kitchen announcements.'); });
+
 // ---- main loop ----
 function loop() {
   const now = new Date();
   if (ymd(now, HOME.tz) !== state.day) computeDay(now);
   tickClocks(now);
   if (now.getSeconds() === 0 || !loop.ran) { renderZmanim(now); renderShabbat(now); renderHeb(now); renderBins(now); loop.ran = true; }
+  if (now.getSeconds() % 15 === 0) announce(now);
 }
 loop(); setInterval(loop, 1000);
 loadWeather(); setInterval(loadWeather, 15 * 6e4);
