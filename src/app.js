@@ -234,8 +234,18 @@ async function loadCal() {
     const r = await (await fetch(CAL)).json();
     if (r.error) throw new Error(r.error);
     const now = new Date(), today = ymd(now, HOME.tz), tmrw = ymd(new Date(+now + 864e5), HOME.tz);
-    const items = r.events.filter(e => e.allDay || new Date(e.end) > now).slice(0, 4).map(e => {
-      const d = e.allDay ? new Date(e.start + 'T12:00') : new Date(e.start), key = ymd(d, HOME.tz);
+    const seen = new Set(), dayN = s => Date.parse(s + 'T12:00Z') / 864e5;
+    const todayIso = new Date(now.toLocaleString('en-US', {timeZone: HOME.tz})).toLocaleDateString('en-CA');
+    const list = r.events.filter(e => {
+      if (e.allDay) {
+        if (e.end <= todayIso) return false;                       // already over
+        if (dayN(e.end) - dayN(e.start) > 4) return false;         // skip long background "windows"
+      } else if (new Date(e.end) <= now) return false;
+      const k = e.start + '|' + e.title.toLowerCase().split(/[^a-z0-9]+/)[0];  // same time + same first word = duplicate
+      if (seen.has(k)) return false; seen.add(k); return true;
+    });
+    const items = list.slice(0, 4).map(e => {
+      const d = e.allDay ? new Date((e.start < todayIso ? todayIso : e.start) + 'T12:00') : new Date(e.start), key = ymd(d, HOME.tz);
       const day = key === today ? 'Today' : key === tmrw ? 'Tomorrow' : fmt(d, HOME.tz, {weekday: 'short'});
       return `<li><span class="zt">${esc(day)}${e.allDay ? '' : ' ' + esc(tm(d))}</span><span class="zn">${esc(e.title)}</span></li>`;
     });
