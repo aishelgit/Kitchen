@@ -188,22 +188,34 @@ const WMO = {0: 'Clear', 1: 'Mostly clear', 2: 'Partly cloudy', 3: 'Cloudy', 45:
   56: 'Freezing drizzle', 57: 'Freezing drizzle', 61: 'Light rain', 63: 'Rain', 65: 'Heavy rain', 66: 'Freezing rain', 67: 'Freezing rain',
   71: 'Light snow', 73: 'Snow', 75: 'Heavy snow', 77: 'Snow grains', 80: 'Showers', 81: 'Showers', 82: 'Heavy showers', 85: 'Snow showers', 86: 'Snow showers',
   95: 'Thunderstorms', 96: 'Thunderstorms', 99: 'Thunderstorms'};
+// What to wear, from the daytime (7am–8pm) "feels like" low and rain/snow chances
+function advice(feels, rain, snowy) {
+  const coat = feels <= 32 ? 'Winter coat, hat & gloves' : feels <= 45 ? 'Winter coat' : feels <= 58 ? 'Light jacket' : 'No jacket needed';
+  const wet = snowy && rain >= 40 ? 'snow likely' : rain >= 50 ? 'bring an umbrella' : rain >= 30 ? 'maybe an umbrella' : '';
+  return wet ? `${coat} · ${wet}` : coat;
+}
 function renderWeather(w) {
-  const c = w.current, d = w.daily;
-  $('wNow').textContent = Math.round(c.temperature_2m) + '°';
-  $('wDesc').textContent = WMO[c.weather_code] || '';
-  $('wHiLo').textContent = `High ${Math.round(d.temperature_2m_max[0])}° · Low ${Math.round(d.temperature_2m_min[0])}° · Rain ${d.precipitation_probability_max[0] ?? 0}%`;
-  $('wDays').innerHTML = d.time.slice(1, 4).map((t, i) => `<li><span>${esc(fmt(new Date(t + 'T12:00'), HOME.tz, {weekday: 'short'}))}</span><b>${Math.round(d.temperature_2m_max[i + 1])}°</b><i>${Math.round(d.temperature_2m_min[i + 1])}°</i></li>`).join('');
+  const h = w.hourly, d = w.daily, today = ymd(new Date(), HOME.tz);
+  const days = d.time.slice(0, 2).map((date, i) => {
+    const idx = h.time.map((t, k) => [t, k]).filter(([t]) => t.startsWith(date) && +t.slice(11, 13) >= 7 && +t.slice(11, 13) <= 20).map(([, k]) => k);
+    const feels = Math.min(...idx.map(k => h.apparent_temperature[k]));
+    const rain = Math.max(0, ...idx.map(k => h.precipitation_probability[k] ?? 0));
+    const snowy = idx.some(k => [71, 73, 75, 77, 85, 86].includes(h.weather_code[k]));
+    return {label: i === 0 ? 'Today' : 'Tomorrow', hi: Math.round(d.temperature_2m_max[i]), lo: Math.round(d.temperature_2m_min[i]),
+            desc: WMO[d.weather_code[i]] || '', rain, tip: advice(feels, rain, snowy)};
+  });
+  $('wDays').innerHTML = days.map((x, i) => `<li><span class="wl">${x.label}${i === 0 ? ` · now ${Math.round(w.current.temperature_2m)}°` : ''}</span>
+    <b>${x.hi}°<i> / ${x.lo}°</i></b><span class="wd">${esc(x.desc)}${x.rain >= 30 ? ` · ${x.rain}% rain` : ''}</span><em>${esc(x.tip)}</em></li>`).join('');
   $('weather').classList.remove('off');
 }
 async function loadWeather() {
-  const url = `https://api.open-meteo.com/v1/forecast?latitude=${HOME.lat}&longitude=${HOME.lon}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code&temperature_unit=fahrenheit&timezone=${encodeURIComponent(HOME.tz)}&forecast_days=4`;
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${HOME.lat}&longitude=${HOME.lon}&current=temperature_2m&hourly=apparent_temperature,precipitation_probability,weather_code&daily=temperature_2m_max,temperature_2m_min,weather_code&temperature_unit=fahrenheit&timezone=${encodeURIComponent(HOME.tz)}&forecast_days=2`;
   try {
     const w = await (await fetch(url)).json(); renderWeather(w);
-    try { localStorage.setItem('kw', JSON.stringify(w)); } catch (e) {}
+    try { localStorage.setItem('kw2', JSON.stringify(w)); } catch (e) {}
   } catch (e) {
-    try { const w = JSON.parse(localStorage.getItem('kw')); if (w) return renderWeather(w); } catch (e2) {}
-    $('wDesc').textContent = 'Weather shows when this page runs on the tablet';
+    try { const w = JSON.parse(localStorage.getItem('kw2')); if (w) return renderWeather(w); } catch (e2) {}
+    $('wNote').textContent = 'Weather shows when this page runs on the tablet';
   }
 }
 
