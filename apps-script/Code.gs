@@ -4,7 +4,7 @@ const KEY = 'PASTE-YOUR-SECRET-KEY-HERE';   // must match &key=... in the dashbo
 const CALENDARS = ['primary', 'BERRY FAMILY'];  // 'primary', a calendar name, or a calendar ID
 const DAYS = 7;
 const ALBUM = 'PASTE-SHARED-ALBUM-LINK-HERE';  // Google Photos shared album link for the slideshow
-const SHUL_PAGE = 'https://shomreiemunah.org/daven/';  // page that embeds the shul's Google Calendar
+const SHUL_HOME = 'https://shomreiemunah.org/';  // homepage with the "Today's Minyanim" list
 const MINYAN_RE = /mincha|maariv|ma'ariv|arvit|kabbal/i;
 
 function doGet(e) {
@@ -41,52 +41,30 @@ function photos_() {
   try { cache.put('photos', JSON.stringify(urls), 3600); } catch (err) {}
   return urls;
 }
-// Calendar IDs embedded in the shul's davening page (cached for a day)
-function shulCalendarIds_() {
-  const cache = CacheService.getScriptCache(), hit = cache.get('shulcals');
-  if (hit) return JSON.parse(hit);
-  const html = UrlFetchApp.fetch(SHUL_PAGE, {muteHttpExceptions: true}).getContentText();
-  const ids = new Set();
-  (html.match(/src=([^&"'\s<>]+)/g) || []).forEach(m => {
-    let v = m.slice(4);
-    try { v = decodeURIComponent(v); } catch (err) {}
-    if (v.includes('@')) { ids.add(v); return; }
-    try {
-      const b = v.replace(/-/g, '+').replace(/_/g, '/');
-      const d = Utilities.newBlob(Utilities.base64Decode(b + '==='.slice((b.length + 3) % 4))).getDataAsString();
-      if (/@/.test(d)) ids.add(d.trim());
-    } catch (err) {}
-  });
-  const list = [...ids].filter(id => /calendar\.google\.com$|@gmail\.com$/.test(id));
-  cache.put('shulcals', JSON.stringify(list), 6 * 3600);
-  return list;
-}
-
-// Today's mincha/maariv at the shul. Public calendars are subscribed once, hidden, so their events can be read.
+// Shomrei Emunah mincha/maariv: read from the "Today's Minyanim" list on shomreiemunah.org
 function minyan_(debug) {
-  const tz = Session.getScriptTimeZone(), day = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+  const tz = 'America/New_York', day = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
   const cache = CacheService.getScriptCache(), hit = !debug && cache.get('minyan-' + day);
   if (hit) return JSON.parse(hit);
-  const start = new Date(), end = new Date();
-  start.setHours(0, 0, 0, 0); end.setHours(23, 59, 59, 999);
-  const out = [], seen = {}, info = [];
-  shulCalendarIds_().forEach(id => {
-    let cal = CalendarApp.getCalendarById(id);
-    if (!cal) { try { cal = CalendarApp.subscribeToCalendar(id, {hidden: true, selected: false}); } catch (err) { info.push(id + ': ' + err); return; } }
-    if (!cal) return;
-    const evs = cal.getEvents(start, end);
-    info.push(cal.getName() + ': ' + evs.slice(0, 12).map(ev => ev.getTitle()).join(' | '));
-    evs.forEach(ev => {
-      const t = ev.getTitle();
-      if (!MINYAN_RE.test(t) || ev.isAllDayEvent()) return;
-      const k = ev.getStartTime().getTime() + t;
-      if (seen[k]) return; seen[k] = 1;
-      out.push({title: t.replace(/\s*\(.*?\)\s*$/, '').trim(), start: ev.getStartTime().toISOString()});
-    });
+  const html = UrlFetchApp.fetch(SHUL_HOME, {muteHttpExceptions: true}).getContentText();
+  const items = html.match(/<li class="simcal-event[\s\S]*?<\/li>/g) || [];
+  const out = [], seen = [];
+  items.forEach(li => {
+    const ds = (li.match(/data-start="(\d+)"/) || [])[1];
+    const name = ((li.match(/<strong>([^<]*)<span/) || [])[1] || '').trim();
+    const text = ((li.match(/simcal-event-title[^>]*>([^<]*)</) || [])[1] || '').trim();
+    seen.push(name + ' ' + text);
+    if (!MINYAN_RE.test(name + ' ' + text)) return;
+    if (ds && Utilities.formatDate(new Date(ds * 1000), tz, 'yyyy-MM-dd') !== day) return;   // stale page from another day
+    const t = text.match(/(\d{1,2}):(\d{2})\)?\s*(am|pm)/i);
+    if (!t) return;
+    let h = +t[1] % 12; if (/pm/i.test(t[3])) h += 12;
+    const when = Utilities.parseDate(day + ' ' + h + ':' + t[2], tz, 'yyyy-MM-dd H:mm');
+    out.push({title: name || 'Minyan', start: when.toISOString()});
   });
-  out.sort((a, b) => a.start < b.start ? -1 : 1);
-  const res = debug ? {minyanim: out, calendars: info} : {minyanim: out};
-  if (!debug) cache.put('minyan-' + day, JSON.stringify(res), 1800);
+  out.sort((x, y) => x.start < y.start ? -1 : 1);
+  const res = debug ? {minyanim: out, found: seen} : {minyanim: out};
+  if (!debug && out.length) cache.put('minyan-' + day, JSON.stringify(res), 1800);
   return res;
 }
 
