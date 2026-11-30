@@ -21,7 +21,7 @@
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 Rubik,system-ui,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
 main{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1.1fr) minmax(0,.95fr);gap:clamp(12px,1.6vw,22px);
-  padding:clamp(12px,2vw,26px);min-height:100%;max-width:1600px;margin:auto}
+  padding:clamp(12px,1.6vw,26px);min-height:100%;max-width:1600px;margin:auto}
 section{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:clamp(14px,1.6vw,22px);display:flex;flex-direction:column;gap:12px}
 h2{font:500 14px/1.2 Rubik,sans-serif;color:var(--soft);margin:0}
 .clock{display:flex;align-items:baseline;gap:8px;line-height:1}
@@ -48,6 +48,14 @@ h2{font:500 14px/1.2 Rubik,sans-serif;color:var(--soft);margin:0}
 #bins{margin:0;background:var(--olive);color:var(--panel);border-radius:12px;padding:10px 14px;font-weight:500}#bins:empty{display:none}
 #calBox{display:flex;flex-direction:column;gap:14px}#calBox[hidden]{display:none}
 #calList li.empty{display:block;color:var(--soft)}
+#calList li{grid-template-columns:4.6em minmax(0,1fr);padding-block:3px}
+#calList li.day{display:block;font-size:14px;font-weight:500;color:var(--soft);padding:8px 10px 0}
+#calList li.day:first-child{padding-top:0}
+#calList .zt{text-align:right;font-size:16px}
+#calList .zn{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.3}
+.up{margin-top:auto;border-top:1px solid var(--line);padding-top:12px;display:grid;gap:8px}
+.up ul.z li{grid-template-columns:7.6em minmax(0,1fr);padding-block:3px}
+.up ul.z li .zt{text-align:left}
 #wNow{font:700 clamp(42px,4.6vw,60px)/1 Rubik,sans-serif;grid-row:span 2}
 #wDesc{font-weight:500}#wHiLo{color:var(--soft);font-size:15px}
 #wDays{grid-column:1/-1;display:flex;gap:10px;list-style:none;margin:8px 0 0;padding:0}
@@ -71,13 +79,13 @@ ul.z li{display:grid;grid-template-columns:6.4em minmax(0,1fr) auto;gap:12px;ali
 ul.z li.past{opacity:.42}
 ul.z li.next{background:var(--blue);color:#fff}
 ul.z li.next .zh{color:#ffffffd0}
-#zlist li{padding-block:5px}
+#zlist li{padding-block:4px}
 .sh h2{color:var(--olive)}
 #shTitle{font:700 clamp(24px,2.4vw,32px)/1.1 'Frank Ruhl Libre',serif;margin:0;text-wrap:balance}
 .sh ul.z li{grid-template-columns:7.6em minmax(0,1fr);padding-block:4px}
 .sh ul.z li .zt{text-align:left}
 #upList li.empty{display:block;color:var(--soft)}
-.ask{margin-top:auto;display:flex;align-items:center;justify-content:center;gap:10px;min-height:64px;border-radius:16px;
+.ask{margin-top:auto;display:flex;align-items:center;justify-content:center;gap:10px;min-height:56px;border-radius:16px;
   background:var(--ink);color:var(--bg);text-decoration:none;font:500 20px Rubik,sans-serif}
 .ask:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
 .ask svg{width:24px;height:24px}
@@ -118,6 +126,7 @@ body.shabbos #shTitle{color:var(--blue)}
     <div class="fig"><svg id="arc" role="img" aria-label="The sun's path today"></svg></div>
     <p id="arcNote"></p>
     <ul class="z" id="zlist"></ul>
+    <div class="up"><h2>Coming up</h2><ul class="z" id="upList"></ul></div>
   </section>
 
   <section class="sh" aria-label="Shabbat and coming up">
@@ -127,8 +136,6 @@ body.shabbos #shTitle{color:var(--blue)}
     <p id="shSub"></p>
     <ul class="z" id="shRows"></ul>
     <div id="calBox" hidden><h2>Family calendar</h2><ul class="z" id="calList"></ul></div>
-    <h2>Coming up</h2>
-    <ul class="z" id="upList"></ul>
     <a class="ask" id="gemini" href="#" role="button">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2c.6 5.3 4.7 9.4 10 10-5.3.6-9.4 4.7-10 10-.6-5.3-4.7-9.4-10-10 5.3-.6 9.4-4.7 10-10z"/></svg>
       Ask Gemini

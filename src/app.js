@@ -214,7 +214,7 @@ async function loadFx() {
     if (!pts.length) throw 0;
     const [lastD, last] = pts[pts.length - 1], first = pts[0][1], ch = (last - first) / first * 100;
     $('fxRate').textContent = '₪' + last.toFixed(3);
-    $('fxCh').textContent = `${ch >= 0 ? '▲' : '▼'} ${Math.abs(ch).toFixed(1)}% in 30 days · ${fmt(new Date(lastD + 'T12:00'), HOME.tz, {month: 'short', day: 'numeric'})}`;
+    $('fxCh').textContent = `${ch >= 0 ? '▲' : '▼'} ${Math.abs(ch).toFixed(1)}% in 30 days`;
     const vals = pts.map(p => p[1]), lo = Math.min(...vals), hi = Math.max(...vals), sp = $('fxSpark');
     const W = 120, H = 34, xy = vals.map((v, i) => `${(i / (vals.length - 1 || 1) * W).toFixed(1)},${(H - 3 - (v - lo) / ((hi - lo) || 1) * (H - 6)).toFixed(1)}`);
     sp.innerHTML = `<polyline points="${xy.join(' ')}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>`;
@@ -244,10 +244,12 @@ async function loadCal() {
       const k = e.start + '|' + e.title.toLowerCase().split(/[^a-z0-9]+/)[0];  // same time + same first word = duplicate
       if (seen.has(k)) return false; seen.add(k); return true;
     });
+    let lastDay = '';
     const items = list.slice(0, 4).map(e => {
       const d = e.allDay ? new Date((e.start < todayIso ? todayIso : e.start) + 'T12:00') : new Date(e.start), key = ymd(d, HOME.tz);
-      const day = key === today ? 'Today' : key === tmrw ? 'Tomorrow' : fmt(d, HOME.tz, {weekday: 'short'});
-      return `<li><span class="zt">${esc(day)}${e.allDay ? '' : ' ' + esc(tm(d))}</span><span class="zn">${esc(e.title)}</span></li>`;
+      const day = key === today ? 'Today' : key === tmrw ? 'Tomorrow' : fmt(d, HOME.tz, {weekday: 'long', month: 'short', day: 'numeric'});
+      const head = day !== lastDay ? `<li class="day">${esc(day)}</li>` : ''; lastDay = day;
+      return head + `<li><span class="zt">${e.allDay ? 'All day' : esc(tm(d))}</span><span class="zn">${esc(e.title)}</span></li>`;
     });
     $('calList').innerHTML = items.length ? items.join('') : '<li class="empty">Nothing on the calendar this week</li>';
     $('calBox').hidden = false;
