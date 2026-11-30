@@ -22,7 +22,7 @@ html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 Rubik,system-ui,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
 main{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1.1fr) minmax(0,.95fr);gap:clamp(12px,1.6vw,22px);
   padding:clamp(12px,2vw,26px);min-height:100%;max-width:1600px;margin:auto}
-section{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:clamp(14px,1.6vw,22px);display:flex;flex-direction:column;gap:14px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:clamp(14px,1.6vw,22px);display:flex;flex-direction:column;gap:12px}
 h2{font:500 14px/1.2 Rubik,sans-serif;color:var(--soft);margin:0}
 .clock{display:flex;align-items:baseline;gap:8px;line-height:1}
 .clock b{font:700 clamp(64px,9vw,128px)/.9 Rubik,sans-serif;letter-spacing:-.03em}
@@ -38,6 +38,16 @@ h2{font:500 14px/1.2 Rubik,sans-serif;color:var(--soft);margin:0}
 .dot.day{background:var(--sun);box-shadow:0 0 0 5px color-mix(in srgb,var(--sun) 25%,transparent)}
 .dot.night{background:transparent;box-shadow:inset -6px -2px 0 0 var(--blue)}
 #weather{border-top:1px solid var(--line);padding-top:14px;display:grid;grid-template-columns:auto 1fr;gap:4px 16px;align-items:center;margin-top:auto}
+.daf{color:var(--soft);font-size:16px;margin-top:-6px}.daf b{color:var(--ink);font-weight:500}
+.duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.tile{background:var(--bg);border-radius:14px;padding:10px 14px;display:grid;align-content:start;gap:1px;font-size:15px;color:var(--soft)}
+.tile .big{font:700 clamp(28px,2.8vw,38px)/1.1 Rubik,sans-serif;color:var(--ink)}
+.tile small{font-size:13px}
+#fxSpark{width:100%;height:26px;color:var(--blue);margin:2px 0}
+#fx.off #fxRate,#fx.off #fxSpark{display:none}
+#bins{margin:0;background:var(--olive);color:var(--panel);border-radius:12px;padding:10px 14px;font-weight:500}#bins:empty{display:none}
+#calBox{display:flex;flex-direction:column;gap:14px}#calBox[hidden]{display:none}
+#calList li.empty{display:block;color:var(--soft)}
 #wNow{font:700 clamp(42px,4.6vw,60px)/1 Rubik,sans-serif;grid-row:span 2}
 #wDesc{font-weight:500}#wHiLo{color:var(--soft);font-size:15px}
 #wDays{grid-column:1/-1;display:flex;gap:10px;list-style:none;margin:8px 0 0;padding:0}
@@ -64,7 +74,7 @@ ul.z li.next .zh{color:#ffffffd0}
 #zlist li{padding-block:5px}
 .sh h2{color:var(--olive)}
 #shTitle{font:700 clamp(24px,2.4vw,32px)/1.1 'Frank Ruhl Libre',serif;margin:0;text-wrap:balance}
-.sh ul.z li{grid-template-columns:7.6em minmax(0,1fr)}
+.sh ul.z li{grid-template-columns:7.6em minmax(0,1fr);padding-block:4px}
 .sh ul.z li .zt{text-align:left}
 #upList li.empty{display:block;color:var(--soft)}
 .ask{margin-top:auto;display:flex;align-items:center;justify-content:center;gap:10px;min-height:64px;border-radius:16px;
@@ -87,10 +97,15 @@ body.shabbos #shTitle{color:var(--blue)}
     <div class="clock"><b id="homeT">--:--</b><span id="homeAp"></span></div>
     <div class="date" id="homeD"></div>
     <div class="heb"><span id="hebEn"></span><span lang="he" dir="rtl" id="hebHe"></span></div>
+    <div class="daf">Daf Yomi · <b id="daf"></b></div>
     <div class="jlm">
       <span class="dot day" id="jlmIcon" aria-hidden="true"></span>
       <div class="clock"><b id="jlmT">--:--</b><span id="jlmAp"></span></div>
       <div class="where"><strong>Jerusalem</strong><small id="jlmD"></small></div>
+    </div>
+    <div class="duo">
+      <div class="tile"><b id="aliyahN" class="big"></b><span id="aliyahL"></span><small>July 26, 2027</small></div>
+      <div class="tile off" id="fx"><span>$1 =</span><b id="fxRate" class="big">₪</b><svg id="fxSpark" viewBox="0 0 120 34" preserveAspectRatio="none" aria-hidden="true"></svg><small id="fxCh">Loading rate…</small></div>
     </div>
     <div id="weather" class="off">
       <div id="wNow"></div><div id="wDesc">Loading weather…</div><div id="wHiLo"></div>
@@ -106,10 +121,12 @@ body.shabbos #shTitle{color:var(--blue)}
   </section>
 
   <section class="sh" aria-label="Shabbat and coming up">
+    <p id="bins" role="status"></p>
     <h2>Shabbat</h2>
     <h3 id="shTitle"></h3>
     <p id="shSub"></p>
     <ul class="z" id="shRows"></ul>
+    <div id="calBox" hidden><h2>Family calendar</h2><ul class="z" id="calList"></ul></div>
     <h2>Coming up</h2>
     <ul class="z" id="upList"></ul>
     <a class="ask" id="gemini" href="#" role="button">

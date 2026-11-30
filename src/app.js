@@ -1,10 +1,13 @@
 import {Location, Zmanim, HDate, HebrewCalendar, flags} from '@hebcal/core';
+import {DafYomi} from '@hebcal/learning';
 
 // ---- settings (edit these if needed) ----
 const HOME = {lat: 39.373, lon: -76.668, tz: 'America/New_York', name: 'Baltimore'};
 const JLM = {tz: 'Asia/Jerusalem', name: 'Jerusalem'};
 const CANDLE_MINS = 18;      // Baltimore candle lighting, minutes before sunset
 const HAVDALAH_DEG = 8.5;    // havdalah / tzeit: sun 8.5° below horizon
+const ALIYAH = '2027-07-26';  // aliyah date
+const BINS = {5: 'Trash', 1: 'Recycling'};  // pickup weekday (0=Sun) → what
 // -----------------------------------------
 
 const homeLoc = new Location(HOME.lat, HOME.lon, false, HOME.tz, HOME.name, 'US');
@@ -48,7 +51,26 @@ function computeDay(now) {
   state = {day: ymd(now, HOME.tz), zmanim: list, sunrise: z.sunrise(), sunset: z.sunset(),
     alot: z.alotHaShachar(), tzeit: z.tzeit(HAVDALAH_DEG), events, hd: new HDate(day),
     jlmCandles: jlmEv.find(e => e.getDesc() === 'Candle lighting' && e.eventTime > now)};
-  renderZmanim(now); renderShabbat(now); renderHeb.last = null; renderHeb(now);
+  try { $('daf').textContent = new DafYomi(day).render('en'); } catch (e) { $('daf').textContent = ''; }
+  renderZmanim(now); renderShabbat(now); renderHeb.last = null; renderHeb(now); renderCountdown(now); renderBins(now);
+}
+
+// ---- aliyah countdown ----
+function renderCountdown(now) {
+  const [y, m, d] = ALIYAH.split('-').map(Number);
+  const [tm_, td, ty] = ymd(now, HOME.tz).split('/').map(Number);
+  const days = Math.round((Date.UTC(y, m - 1, d) - Date.UTC(ty, tm_ - 1, td)) / 864e5);
+  $('aliyahN').textContent = days > 0 ? days.toLocaleString('en-US') : '0';
+  $('aliyahL').textContent = days > 1 ? 'days until aliyah' : days === 1 ? 'day until aliyah!' : 'Welcome home!';
+}
+
+// ---- trash & recycling: evening before (from 4pm) and the morning of (until noon) ----
+function renderBins(now) {
+  const wd = new Date(ymd(now, HOME.tz)).getDay(), hr = Number(fmt(now, HOME.tz, {hour: 'numeric', hour12: false}));
+  let msg = '';
+  if (BINS[(wd + 1) % 7] && hr >= 16) msg = `${BINS[(wd + 1) % 7]} pickup tomorrow — put the bins out tonight`;
+  else if (BINS[wd] && hr < 12) msg = `${BINS[wd]} pickup today — bins out by the curb`;
+  $('bins').textContent = msg;
 }
 
 // Hebrew date rolls over at sunset
@@ -111,7 +133,7 @@ function renderShabbat(now) {
     const isToday = ymd(when, HOME.tz) === state.day;
     if (!e.eventTime && when < homeNoon(now) && !isToday) continue;
     up.push([isToday ? (e.eventTime ? 'Tonight ' + tm(when) : 'Today') : fmt(when, HOME.tz, {weekday: 'short', month: 'short', day: 'numeric'}), key]);
-    if (up.length >= 4) break;
+    if (up.length >= 3) break;
   }
   $('upList').innerHTML = up.length ? up.map(([t, l]) => `<li><span class="zt">${esc(t)}</span><span class="zn">${esc(l)}</span></li>`).join('') : '<li class="empty">Nothing special this week</li>';
 }
@@ -183,6 +205,45 @@ async function loadWeather() {
   }
 }
 
+// ---- USD → ILS (Frankfurter / European Central Bank, updated each business day) ----
+async function loadFx() {
+  const end = new Date(), start = new Date(+end - 35 * 864e5), iso = d => d.toISOString().slice(0, 10);
+  try {
+    const r = await (await fetch(`https://api.frankfurter.dev/v1/${iso(start)}..?base=USD&symbols=ILS`)).json();
+    const pts = Object.entries(r.rates).map(([d, v]) => [d, v.ILS]);
+    if (!pts.length) throw 0;
+    const [lastD, last] = pts[pts.length - 1], first = pts[0][1], ch = (last - first) / first * 100;
+    $('fxRate').textContent = '₪' + last.toFixed(3);
+    $('fxCh').textContent = `${ch >= 0 ? '▲' : '▼'} ${Math.abs(ch).toFixed(1)}% in 30 days · ${fmt(new Date(lastD + 'T12:00'), HOME.tz, {month: 'short', day: 'numeric'})}`;
+    const vals = pts.map(p => p[1]), lo = Math.min(...vals), hi = Math.max(...vals), sp = $('fxSpark');
+    const W = 120, H = 34, xy = vals.map((v, i) => `${(i / (vals.length - 1 || 1) * W).toFixed(1)},${(H - 3 - (v - lo) / ((hi - lo) || 1) * (H - 6)).toFixed(1)}`);
+    sp.innerHTML = `<polyline points="${xy.join(' ')}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>`;
+    $('fx').classList.remove('off');
+  } catch (e) { $('fxCh').textContent = 'Rate unavailable right now'; }
+}
+
+// ---- Family calendar (optional): Start URL ?cal=<Apps Script web app URL incl. &key=…> ----
+const CAL = (() => {
+  let u = new URLSearchParams(location.search).get('cal');
+  try { if (u) localStorage.setItem('kcal', u); else u = localStorage.getItem('kcal'); } catch (e) {}
+  return u;
+})();
+async function loadCal() {
+  if (!CAL) return;
+  try {
+    const r = await (await fetch(CAL)).json();
+    if (r.error) throw new Error(r.error);
+    const now = new Date(), today = ymd(now, HOME.tz), tmrw = ymd(new Date(+now + 864e5), HOME.tz);
+    const items = r.events.filter(e => e.allDay || new Date(e.end) > now).slice(0, 4).map(e => {
+      const d = e.allDay ? new Date(e.start + 'T12:00') : new Date(e.start), key = ymd(d, HOME.tz);
+      const day = key === today ? 'Today' : key === tmrw ? 'Tomorrow' : fmt(d, HOME.tz, {weekday: 'short'});
+      return `<li><span class="zt">${esc(day)}${e.allDay ? '' : ' ' + esc(tm(d))}</span><span class="zn">${esc(e.title)}</span></li>`;
+    });
+    $('calList').innerHTML = items.length ? items.join('') : '<li class="empty">Nothing on the calendar this week</li>';
+    $('calBox').hidden = false;
+  } catch (e) { $('calList').innerHTML = '<li class="empty">Calendar unavailable</li>'; $('calBox').hidden = false; }
+}
+
 // ---- Ask Gemini (needs Fully's "Enable JavaScript Interface" setting) ----
 $('gemini').addEventListener('click', ev => {
   ev.preventDefault();
@@ -197,9 +258,11 @@ function loop() {
   const now = new Date();
   if (ymd(now, HOME.tz) !== state.day) computeDay(now);
   tickClocks(now);
-  if (now.getSeconds() === 0 || !loop.ran) { renderZmanim(now); renderShabbat(now); renderHeb(now); loop.ran = true; }
+  if (now.getSeconds() === 0 || !loop.ran) { renderZmanim(now); renderShabbat(now); renderHeb(now); renderBins(now); loop.ran = true; }
 }
 loop(); setInterval(loop, 1000);
 loadWeather(); setInterval(loadWeather, 15 * 6e4);
+loadFx(); setInterval(loadFx, 3 * 36e5);
+loadCal(); setInterval(loadCal, 10 * 6e4);
 // reload once a day at ~3am so the page never goes stale
 setInterval(() => { if (fmt(new Date(), HOME.tz, {hour: 'numeric', minute: '2-digit', hour12: false}) === '03:00') location.reload(); }, 6e4);
