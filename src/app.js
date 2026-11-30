@@ -265,6 +265,29 @@ $('gemini').addEventListener('click', ev => {
   catch (e) { try { fully.startIntent('intent:#Intent;action=android.intent.action.VOICE_COMMAND;end'); } catch (e2) { hint.textContent = 'Could not open Gemini: ' + e; } }
 });
 
+// ---- always fit one screen on wide displays (shrink a little if needed) ----
+const mainEl = document.querySelector('main');
+function fit() {
+  mainEl.style.zoom = '';
+  if (innerWidth < 1000) return;                       // phones/narrow: normal scrolling
+  const h = mainEl.scrollHeight;
+  if (h > innerHeight) mainEl.style.zoom = Math.floor(innerHeight / h * 100) / 100;
+}
+const fitRo = new ResizeObserver(() => requestAnimationFrame(fit)); fitRo.observe(document.body);
+addEventListener('resize', fit);
+document.fonts && document.fonts.ready.then(fit);
+
+// ---- pick up new versions automatically (GitHub Pages caches for ~10 min) ----
+const BUILD = document.querySelector('meta[name=build]')?.content;
+async function checkUpdate() {
+  try {
+    const t = await (await fetch(location.pathname + '?v=' + Date.now(), {cache: 'no-store'})).text();
+    const m = t.match(/<meta name="build" content="([^"]+)"/);
+    if (m && BUILD && m[1] !== BUILD && !document.body.classList.contains('shabbos')) location.reload();
+  } catch (e) {}
+}
+setInterval(checkUpdate, 10 * 6e4);
+
 // ---- main loop ----
 function loop() {
   const now = new Date();

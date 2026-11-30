@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="build" content="__BUILD__">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kitchen Dashboard</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -19,7 +20,7 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 Rubik,system-ui,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+body{margin:0;overflow-y:auto;background:var(--bg);color:var(--ink);font:17px/1.4 Rubik,system-ui,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
 main{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1.1fr) minmax(0,.95fr);gap:clamp(12px,1.6vw,22px);
   padding:clamp(12px,1.6vw,26px);min-height:100%;max-width:1600px;margin:auto}
 section{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:clamp(14px,1.6vw,22px);display:flex;flex-direction:column;gap:12px}
@@ -93,6 +94,7 @@ body.shabbos .ask{display:none}
 #shSub{margin:-8px 0 0;font-size:18px;color:var(--soft)}#shSub:empty{display:none}
 body.shabbos #shTitle{color:var(--blue)}
 .note{font-size:13px;color:var(--soft);margin:0}#gemHint{font-size:15px;color:var(--ink)}#gemHint:empty{display:none}
+@media(min-width:1000px){html,body{overflow:hidden}}
 @media(max-width:1000px){main{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.sh{grid-column:1/-1}}
 @media(max-width:640px){main{grid-template-columns:minmax(0,1fr)}.sh{grid-column:auto}.zh{display:none}}
 @media(prefers-reduced-motion:no-preference){ul.z li{transition:background .6s,opacity .6s}}
