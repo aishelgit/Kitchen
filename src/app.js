@@ -109,6 +109,7 @@ function renderShabbat(now) {
   const parsha = ev.find(e => e.getFlags() & flags.PARSHA_HASHAVUA);
   const inShabbat = shabbatWindow(now);
   document.body.classList.toggle('shabbos', !!inShabbat);
+  fullyShabbat(!!inShabbat);
   $('shTitle').textContent = inShabbat ? 'Shabbat Shalom' : (parsha ? parsha.render('en') : 'This Shabbat');
   const rows = [];
   $('shSub').textContent = inShabbat && parsha ? parsha.render('en') : '';
@@ -289,6 +290,24 @@ async function checkUpdate() {
 }
 setInterval(checkUpdate, 10 * 6e4);
 
+// ---- Shabbat: pause Fully's motion detection and photo screensaver, restore after havdalah ----
+function fullyShabbat(on) {
+  if (!window.fully || !fully.setBooleanSetting || fullyShabbat.last === on) return;
+  fullyShabbat.last = on;
+  try {
+    if (on) {
+      const cur = fully.getStringSetting('timeToScreensaverV2');
+      if (cur && cur !== '0') localStorage.setItem('kSaver', cur);
+      fully.setBooleanSetting('motionDetection', false);
+      fully.setStringSetting('timeToScreensaverV2', '0');
+    } else if (localStorage.getItem('kSaver')) {
+      fully.setStringSetting('timeToScreensaverV2', localStorage.getItem('kSaver'));
+      fully.setBooleanSetting('motionDetection', true);
+      localStorage.removeItem('kSaver');
+    }
+  } catch (e) {}
+}
+
 // ---- spoken reminders (Fully text-to-speech; plays through the paired Kitchen Speaker) ----
 function say(text) {
   try {
@@ -318,15 +337,46 @@ function announce(now) {
 // Tap the Shabbat heading to hear a test announcement (not on Shabbat)
 $('shTitle').addEventListener('click', () => { if (!document.body.classList.contains('shabbos')) say('This is a test of the kitchen announcements.'); });
 
+// ---- photo slideshow (Fully screensaver URL = start URL + &mode=photos) ----
+const PHOTO_MODE = new URLSearchParams(location.search).get('mode') === 'photos';
+async function startSlides() {
+  document.body.classList.add('photos');
+  let urls = [];
+  try {
+    const r = await (await fetch(CAL + (CAL.includes('?') ? '&' : '?') + 'photos=1')).json();
+    urls = r.photos || [];
+    try { localStorage.setItem('kPhotos', JSON.stringify(urls)); } catch (e) {}
+  } catch (e) { try { urls = JSON.parse(localStorage.getItem('kPhotos')) || []; } catch (e2) {} }
+  if (!urls.length) { document.body.classList.remove('photos'); return; }
+  for (let i = urls.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [urls[i], urls[j]] = [urls[j], urls[i]]; }
+  const W = Math.round(innerWidth * devicePixelRatio), H = Math.round(innerHeight * devicePixelRatio);
+  const layers = [$('slideA'), $('slideB')]; let i = 0, front = 0;
+  const show = () => {
+    if (document.body.classList.contains('shabbos')) { document.body.classList.remove('photos'); return; }
+    document.body.classList.add('photos');
+    const img = layers[1 - front];
+    img.onload = () => { img.classList.add('on'); layers[front].classList.remove('on'); front = 1 - front; };
+    img.src = `${urls[i++ % urls.length]}=w${W}-h${H}`;
+  };
+  show(); setInterval(show, 15000);
+}
+function tickSlideInfo(now) {
+  if (!document.body.classList.contains('photos')) return;
+  $('slideTime').textContent = fmt(now, HOME.tz, {hour: 'numeric', minute: '2-digit'}).toLowerCase();
+  const next = state.zmanim.find(r => r[2] > now);
+  $('slideZman').textContent = next ? `${next[0]} ${tm(next[2])}` : '';
+}
+
 // ---- main loop ----
 function loop() {
   const now = new Date();
   if (ymd(now, HOME.tz) !== state.day) computeDay(now);
-  tickClocks(now);
+  tickClocks(now); tickSlideInfo(now);
   if (now.getSeconds() === 0 || !loop.ran) { renderZmanim(now); renderShabbat(now); renderHeb(now); renderBins(now); loop.ran = true; }
   if (now.getSeconds() % 15 === 0) announce(now);
 }
 loop(); setInterval(loop, 1000);
+if (PHOTO_MODE && CAL) startSlides();
 loadWeather(); setInterval(loadWeather, 15 * 6e4);
 loadFx(); setInterval(loadFx, 3 * 36e5);
 loadCal(); setInterval(loadCal, 10 * 6e4);

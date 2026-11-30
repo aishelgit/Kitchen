@@ -3,9 +3,11 @@
 const KEY = 'PASTE-YOUR-SECRET-KEY-HERE';   // must match &key=... in the dashboard URL
 const CALENDARS = ['primary', 'BERRY FAMILY'];  // 'primary', a calendar name, or a calendar ID
 const DAYS = 7;
+const ALBUM = 'PASTE-SHARED-ALBUM-LINK-HERE';  // Google Photos shared album link for the slideshow
 
 function doGet(e) {
   if (!e || !e.parameter || e.parameter.key !== KEY) return json({error: 'bad key'});
+  if (e.parameter.photos) return json({photos: photos_()});
   const tz = Session.getScriptTimeZone(), now = new Date(), end = new Date(now.getTime() + DAYS * 864e5);
   const events = [];
   CALENDARS.forEach(id => {
@@ -26,6 +28,18 @@ function doGet(e) {
   events.sort((a, b) => (a.allDay ? a.start + 'T00' : a.start) < (b.allDay ? b.start + 'T00' : b.start) ? -1 : 1);
   return json({events: events});
 }
+
+// Photo URLs from the shared album (cached for an hour)
+function photos_() {
+  const cache = CacheService.getScriptCache(), hit = cache.get('photos');
+  if (hit) return JSON.parse(hit);
+  const html = UrlFetchApp.fetch(ALBUM, {followRedirects: true, muteHttpExceptions: true}).getContentText();
+  const urls = [...new Set(html.match(/https:\/\/lh3\.googleusercontent\.com\/pw\/[A-Za-z0-9_\-]+/g) || [])];
+  try { cache.put('photos', JSON.stringify(urls), 3600); } catch (err) {}
+  return urls;
+}
+// Run this once from the editor to grant the "connect to an external service" permission
+function authorize() { photos_(); }
 
 function json(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
