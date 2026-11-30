@@ -262,7 +262,7 @@ $('gemini').addEventListener('click', ev => {
   const hint = $('gemHint');
   if (!window.fully) { hint.textContent = 'To use this button, turn on Fully Settings → Advanced Web Settings → Enable JavaScript Interface.'; return; }
   // Open Gemini already listening (same as long-pressing the side button); fall back to opening the app.
-  try { fully.startIntent('intent:#Intent;action=android.intent.action.ASSIST;launchFlags=0x10000000;end'); hint.textContent = ''; }
+  try { fully.startIntent('intent:#Intent;action=android.intent.action.ASSIST;package=com.google.android.googlequicksearchbox;launchFlags=0x10000000;end'); hint.textContent = ''; }
   catch (e) { try { fully.startApplication('com.google.android.apps.bard'); } catch (e2) { hint.textContent = 'Could not open Gemini: ' + e2; } }
 });
 
