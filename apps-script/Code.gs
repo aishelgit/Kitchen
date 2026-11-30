@@ -1,7 +1,7 @@
 // Kitchen dashboard calendar feed (Google Apps Script web app).
 // Returns the next week's events as JSON for the dashboard. Titles and times only.
 const KEY = 'PASTE-YOUR-SECRET-KEY-HERE';   // must match &key=... in the dashboard URL
-const CALENDARS = ['primary'];              // add shared calendar IDs, e.g. 'abc123@group.calendar.google.com'
+const CALENDARS = ['primary', 'BERRY FAMILY'];  // 'primary', a calendar name, or a calendar ID
 const DAYS = 7;
 
 function doGet(e) {
@@ -9,7 +9,9 @@ function doGet(e) {
   const tz = Session.getScriptTimeZone(), now = new Date(), end = new Date(now.getTime() + DAYS * 864e5);
   const events = [];
   CALENDARS.forEach(id => {
-    const cal = id === 'primary' ? CalendarApp.getDefaultCalendar() : CalendarApp.getCalendarById(id);
+    const cal = id === 'primary' ? CalendarApp.getDefaultCalendar()
+      : id.includes('@') ? CalendarApp.getCalendarById(id)
+      : CalendarApp.getCalendarsByName(id)[0];
     if (!cal) return;
     cal.getEvents(now, end).forEach(ev => {
       const allDay = ev.isAllDayEvent();
