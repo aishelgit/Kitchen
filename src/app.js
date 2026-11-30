@@ -257,14 +257,19 @@ async function loadCal() {
 }
 
 // ---- Ask Gemini (needs Fully's "Enable JavaScript Interface" setting) ----
-$('gemini').addEventListener('click', ev => {
-  ev.preventDefault();
+const GEM = {
+  A: () => fully.startApplication('com.google.android.apps.bard'),
+  B: () => fully.startIntent('intent:#Intent;action=android.intent.action.VOICE_ASSIST;launchFlags=0x10000000;end'),
+  C: () => fully.startIntent('intent:#Intent;action=android.intent.action.VOICE_COMMAND;launchFlags=0x10000000;end'),
+  D: () => fully.startIntent('intent:#Intent;action=android.intent.action.ASSIST;package=com.google.android.apps.bard;launchFlags=0x10000000;end'),
+};
+function askGemini(which) {
   const hint = $('gemHint');
   if (!window.fully) { hint.textContent = 'To use this button, turn on Fully Settings → Advanced Web Settings → Enable JavaScript Interface.'; return; }
-  // Open Gemini already listening (same as long-pressing the side button); fall back to opening the app.
-  try { fully.startIntent('intent:#Intent;action=android.intent.action.ASSIST;package=com.google.android.googlequicksearchbox;launchFlags=0x10000000;end'); hint.textContent = ''; }
-  catch (e) { try { fully.startApplication('com.google.android.apps.bard'); } catch (e2) { hint.textContent = 'Could not open Gemini: ' + e2; } }
-});
+  try { GEM[which](); hint.textContent = ''; } catch (e) { hint.textContent = `Test ${which} failed: ${e}`; }
+}
+$('gemini').addEventListener('click', ev => { ev.preventDefault(); askGemini('A'); });
+document.querySelectorAll('[data-gem]').forEach(b => b.addEventListener('click', () => askGemini(b.dataset.gem)));
 
 // ---- always fit one screen on wide displays (shrink a little if needed) ----
 const mainEl = document.querySelector('main');
