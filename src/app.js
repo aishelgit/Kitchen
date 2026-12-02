@@ -97,12 +97,14 @@ function renderZmanim(now) {
 
 // Is "now" inside a candle-lighting → havdalah window?
 const TEST_UNTIL = new URLSearchParams(location.search).get('test') === 'shabbat' ? Date.now() + 3 * 6e4 : 0;
-function shabbatWindow(now) {
+// pad = minutes of margin on both sides (Shabbat mode runs from 90 min before candles to 90 min after tzeit)
+const SAFETY_MIN = 90;
+function shabbatWindow(now, pad = 0) {
   if (+now < TEST_UNTIL) return {test: true};
-  const ev = state.events.filter(e => e.eventTime);
-  for (const c of ev.filter(e => e.getDesc() === 'Candle lighting' && e.eventTime <= now)) {
+  const ev = state.events.filter(e => e.eventTime), p = pad * 6e4;
+  for (const c of ev.filter(e => e.getDesc() === 'Candle lighting' && +e.eventTime - p <= now)) {
     const h = ev.find(e => e.getDesc() === 'Havdalah' && e.eventTime > c.eventTime);
-    if (h && now < h.eventTime) return h;
+    if (h && +now < +h.eventTime + p) return h;
   }
   return null;
 }
@@ -111,10 +113,12 @@ function renderShabbat(now) {
   const ev = state.events.filter(e => e.eventTime ? e.eventTime > new Date(+now - 6 * 36e5) : e.getDate().greg() >= homeNoon(new Date(+now - 864e5)));
   const candles = ev.find(e => e.getDesc() === 'Candle lighting' && e.eventTime > now);
   const havdalah = ev.find(e => e.getDesc() === 'Havdalah' && e.eventTime > now);
-  const parsha = ev.find(e => e.getFlags() & flags.PARSHA_HASHAVUA);
   const inShabbat = shabbatWindow(now);
-  document.body.classList.toggle('shabbos', !!inShabbat);
-  fullyShabbat(!!inShabbat);
+  const satDone = now.getDay() === 6 && !inShabbat && state.sunset && now > state.sunset;   // motzei Shabbat: show next week's parsha
+  const parsha = ev.find(e => (e.getFlags() & flags.PARSHA_HASHAVUA) && !(satDone && ymd(e.getDate().greg(), HOME.tz) === state.day));                    // actual Shabbat/Yom Tov: changes what the card says
+  const protect = shabbatWindow(now, SAFETY_MIN);          // Shabbat mode: 90 min before candles → 90 min after tzeit
+  document.body.classList.toggle('shabbos', !!protect);
+  fullyShabbat(!!protect);
   $('shTitle').textContent = inShabbat ? 'Shabbat Shalom' : (parsha ? parsha.render('en') : 'This Shabbat');
   const rows = [];
   $('shSub').textContent = inShabbat && parsha ? parsha.render('en') : '';
@@ -501,11 +505,11 @@ function renderSys(now) {
       const ok = st.motion; bad = !ok;
       msg = `After Shabbat ${ok ? 'PASSED' : 'FAILED'} — motion detection ${st.motion ? 'ON' : 'OFF'} [Fully says ${st.raw}], screensaver timer ${st.saver}s. Remove "test=shabbat" from the Start URL.`;
     }
-  } else if (!shabbatWindow(now)) {
-    // Within 3 hours before candle lighting, warn if the automatic switch can't work
+  } else if (!shabbatWindow(now, SAFETY_MIN)) {
+    // In the 3 hours before Shabbat mode starts, warn if the automatic switch can't work
     const c = state.events.find(e => e.getDesc() === 'Candle lighting' && e.eventTime > now);
-    if (c && c.eventTime - now < 3 * 36e5 && !st) {
-      msg = 'Heads up: the automatic Shabbat motion-off isn\'t available. Turn off Motion Detection in Fully before candle lighting.'; bad = true;
+    if (c && c.eventTime - now < (3 * 60 + SAFETY_MIN) * 6e4 && !st) {
+      msg = 'Heads up: the automatic Shabbat motion-off isn\'t available. Turn off Motion Detection in Fully before Shabbat.'; bad = true;
     }
   }
   el.textContent = msg; el.classList.toggle('bad', bad);
@@ -585,4 +589,4 @@ loadFx(); setInterval(loadFx, 3 * 36e5);
 loadCal(); setInterval(loadCal, 10 * 6e4);
 loadMinyan(); setInterval(loadMinyan, 10 * 6e4);
 // reload once a day at ~3am so the page never goes stale
-setInterval(() => { if (fmt(new Date(), HOME.tz, {hour: 'numeric', minute: '2-digit', hour12: false}) === '03:00') location.reload(); }, 6e4);
+setInterval(() => { if (fmt(new Date(), HOME.tz, {hour: 'numeric', minute: '2-digit', hour12: false}) === '03:00' && !document.body.classList.contains('shabbos')) location.reload(); }, 6e4);
