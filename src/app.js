@@ -29,10 +29,9 @@ function homeNoon(now) {
   return new Date(y, m - 1, d, 12);
 }
 
-function computeDay(now) {
-  const day = homeNoon(now);
+function zmanimFor(day) {
   const z = new Zmanim(homeLoc, day, false);
-  const list = [
+  return [
     ['Misheyakir', 'משיכיר', z.misheyakir()],
     ['Sunrise', 'הנץ החמה', z.sunrise()],
     ['Latest Shema', 'סוף זמן ק״ש גר״א', z.sofZmanShma()],
@@ -42,6 +41,12 @@ function computeDay(now) {
     ['Sunset', 'שקיעה', z.sunset()],
     ['Tzeit hakochavim', 'צאת הכוכבים', z.tzeit(HAVDALAH_DEG)],
   ].filter(r => r[2] && !isNaN(r[2]));
+}
+
+function computeDay(now) {
+  const day = homeNoon(now);
+  const z = new Zmanim(homeLoc, day, false);
+  const list = zmanimFor(day);
   const start = new Date(+day - 2 * 864e5), end = new Date(+day + 15 * 864e5);
   const events = HebrewCalendar.calendar({start, end, location: homeLoc, candlelighting: true,
     candleLightingMins: CANDLE_MINS, havdalahDeg: HAVDALAH_DEG, sedrot: true, il: false});
@@ -284,12 +289,61 @@ async function minyanPanel() {
       return `<li class="${past ? 'past' : ''}"><b>${esc(tm(new Date(m.start)))}</b>${m.note ? ` <small>${esc(m.note)}</small>` : ''}</li>`;
     }).join('')}</ul></div>`).join('');
   };
-  openPanel('Minyanim · Shomrei Emunah', `<div class="pgrid">
+  openPanel('Minyanim · Shomrei Emunah', `<div class="${r.tomorrow ? 'pgrid' : ''}">
     <div><h3>Today</h3>${group(r.minyanim)}</div>
-    <div><h3>Tomorrow</h3>${r.tomorrow ? group(r.tomorrow) : '<p class="soft">Tomorrow\'s times aren\'t available yet.</p>'}</div></div>
+    ${r.tomorrow ? `<div><h3>Tomorrow</h3>${group(r.tomorrow)}</div>` : ''}</div>
     <p class="soft note">From the list on shomreiemunah.org. MS / BM are the shul's own labels for each minyan.</p>`);
 }
-$('minyan').addEventListener('click', minyanPanel);
+$('minyan').addEventListener('click', e => { e.stopPropagation(); minyanPanel(); });
+
+// Zmanim: tomorrow and the coming Shabbat
+const zTable = list => `<table class="hours">${list.map(([en, he, t]) => `<tr><td class="ht"><b>${esc(tm(t))}</b></td><td>${esc(en)}</td><td class="soft he" lang="he" dir="rtl">${esc(he)}</td></tr>`).join('')}</table>`;
+function zmanimPanel() {
+  const base = homeNoon(new Date()), tmrw = new Date(+base + 864e5);
+  let sat = new Date(base); while (sat.getDay() !== 6 || +sat === +base) sat = new Date(+sat + 864e5);
+  const satIsTmrw = +sat === +tmrw;
+  const satLabel = satIsTmrw ? 'Tomorrow · Shabbat' : 'Shabbat · ' + fmt(sat, HOME.tz, {month: 'short', day: 'numeric'});
+  openPanel('Zmanim · 21209', `<div class="pgrid">
+    <div><h3>${satIsTmrw ? satLabel : 'Tomorrow · ' + esc(fmt(tmrw, HOME.tz, {weekday: 'long'}))}</h3>${zTable(zmanimFor(tmrw))}</div>
+    ${satIsTmrw ? '' : `<div><h3>${esc(satLabel)}</h3>${zTable(zmanimFor(sat))}</div>`}</div>`);
+}
+$('zmanimBox').addEventListener('click', zmanimPanel);
+
+// Shabbat: the full set of times for the coming Shabbat (Friday + Saturday)
+function shabbatPanel() {
+  const now = new Date(), base = homeNoon(now);
+  let fri = new Date(base); while (fri.getDay() !== 5) fri = new Date(+fri + 864e5);
+  if (now.getDay() === 6) fri = new Date(+base - 864e5);
+  const sat = new Date(+fri + 864e5), zf = new Zmanim(homeLoc, fri, false), zs = new Zmanim(homeLoc, sat, false);
+  const candles = new Date(+zf.sunset() - CANDLE_MINS * 6e4);
+  const friRows = [['Plag hamincha', 'פלג המנחה', zf.plagHaMincha()], ['Candle lighting', 'הדלקת נרות', candles], ['Sunset', 'שקיעה', zf.sunset()]];
+  const satRows = [['Latest Shema (MGA)', 'סוף זמן ק״ש מג״א', zs.sofZmanShmaMGA()], ['Latest Shema (GRA)', 'סוף זמן ק״ש גר״א', zs.sofZmanShma()],
+    ['Chatzot', 'חצות', zs.chatzot()], ['Mincha gedola', 'מנחה גדולה', zs.minchaGedola()], ['Sunset', 'שקיעה', zs.sunset()],
+    ['Havdalah (8.5°)', 'הבדלה', zs.tzeit(HAVDALAH_DEG)], ['Rabbeinu Tam (72 min)', 'רבנו תם', new Date(+zs.sunset() + 72 * 6e4)]];
+  const p = state.events.find(e => e.getFlags() & flags.PARSHA_HASHAVUA);
+  openPanel(p ? p.render('en') : 'Shabbat', `<div class="pgrid">
+    <div><h3>Friday · ${esc(fmt(fri, HOME.tz, {month: 'short', day: 'numeric'}))}</h3>${zTable(friRows)}</div>
+    <div><h3>Shabbat · ${esc(fmt(sat, HOME.tz, {month: 'short', day: 'numeric'}))}</h3>${zTable(satRows)}</div></div>
+    <p><button type="button" class="pbtn" id="ttsTest">Test the spoken reminder</button></p>`);
+  $('ttsTest').addEventListener('click', () => say('This is a test of the kitchen announcements.'));
+}
+$('shBox').addEventListener('click', shabbatPanel);
+
+// Family calendar: everything in the next 7 days
+function calPanel() {
+  openPanel('Family calendar · next 7 days', `<ul class="z callist">${calRows(CALLIST, 100) || '<li class="empty">Nothing on the calendar this week</li>'}</ul>`);
+}
+$('calBox').addEventListener('click', calPanel);
+
+// Coming up: Jewish calendar for the next two months
+function comingPanel() {
+  const start = homeNoon(new Date()), end = new Date(+start + 61 * 864e5);
+  const skip = flags.PARSHA_HASHAVUA | flags.DAF_YOMI | flags.OMER_COUNT | flags.LIGHT_CANDLES | flags.LIGHT_CANDLES_TZEIS | flags.YOM_TOV_ENDS | flags.CHANUKAH_CANDLES;
+  const ev = HebrewCalendar.calendar({start, end, location: homeLoc, il: false, shabbatMevarchim: false}).filter(e => (!(e.getFlags() & skip) || e.getDesc() === 'Chanukah: 1 Candle') && e.getDesc() !== 'Chag HaBanot');
+  const rows = ev.map(e => `<tr><td class="ht"><b>${esc(fmt(e.getDate().greg(), HOME.tz, {weekday: 'short', month: 'short', day: 'numeric'}))}</b></td><td>${esc(e.getDesc() === 'Chanukah: 1 Candle' ? 'Chanukah begins (1st candle)' : e.render('en'))}</td><td class="soft he" lang="he" dir="rtl">${esc(e.render('he-x-NoNikud'))}</td></tr>`).join('');
+  openPanel('Coming up · next 2 months', `<table class="hours">${rows}</table>`);
+}
+document.querySelector('.up').addEventListener('click', e => { e.stopPropagation(); comingPanel(); });
 
 // ---- USD → ILS (Frankfurter / European Central Bank, updated each business day) ----
 async function loadFx() {
@@ -314,6 +368,18 @@ const CAL = (() => {
   try { if (u) localStorage.setItem('kcal', u); else u = localStorage.getItem('kcal'); } catch (e) {}
   return u;
 })();
+let CALLIST = [];
+function calRows(list, max) {
+  const now = new Date(), today = ymd(now, HOME.tz), tmrw = ymd(new Date(+now + 864e5), HOME.tz);
+  const todayIso = new Date(now.toLocaleString('en-US', {timeZone: HOME.tz})).toLocaleDateString('en-CA');
+  let lastDay = '';
+  return list.slice(0, max).map(e => {
+    const d = e.allDay ? new Date((e.start < todayIso ? todayIso : e.start) + 'T12:00') : new Date(e.start), key = ymd(d, HOME.tz);
+    const day = key === today ? 'Today' : key === tmrw ? 'Tomorrow' : fmt(d, HOME.tz, {weekday: 'long', month: 'short', day: 'numeric'});
+    const head = day !== lastDay ? `<li class="day">${esc(day)}</li>` : ''; lastDay = day;
+    return head + `<li><span class="zt">${e.allDay ? 'All day' : esc(tm(d))}</span><span class="zn">${esc(e.title)}</span></li>`;
+  }).join('');
+}
 async function loadCal() {
   if (!CAL) return;
   try {
@@ -330,6 +396,7 @@ async function loadCal() {
       const k = e.start + '|' + e.title.toLowerCase().split(/[^a-z0-9]+/)[0];  // same time + same first word = duplicate
       if (seen.has(k)) return false; seen.add(k); return true;
     });
+    CALLIST = list;
     let lastDay = '';
     const items = list.slice(0, 4).map(e => {
       const d = e.allDay ? new Date((e.start < todayIso ? todayIso : e.start) + 'T12:00') : new Date(e.start), key = ymd(d, HOME.tz);
@@ -471,7 +538,6 @@ function announce(now) {
   }
 }
 // Tap the Shabbat heading to hear a test announcement (not on Shabbat)
-$('shTitle').addEventListener('click', () => { if (!document.body.classList.contains('shabbos')) say('This is a test of the kitchen announcements.'); });
 
 // ---- photo slideshow (Fully screensaver URL = start URL + &mode=photos) ----
 const PHOTO_MODE = new URLSearchParams(location.search).get('mode') === 'photos';
