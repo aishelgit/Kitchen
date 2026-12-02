@@ -414,7 +414,7 @@ async function loadMinyan() {
   if (!CAL) return;
   try {
     const r = await (await fetch(CAL + (CAL.includes('?') ? '&' : '?') + 'minyan=1')).json();
-    const now = new Date(), list = (r.minyanim || []).filter(m => new Date(m.start) > new Date(+now - 10 * 6e4));
+    const now = new Date(), list = (r.minyanim || []).filter(m => /mincha|maariv|ma'ariv|arvit|kabbal/i.test(m.title) && new Date(m.start) > new Date(+now - 10 * 6e4));
     if (!list.length) { $('minyan').hidden = true; return; }
     let last = '';
     $('minyanList').innerHTML = list.map((m, i) => {
