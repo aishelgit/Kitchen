@@ -10,7 +10,7 @@ const MINYAN_RE = /mincha|maariv|ma'ariv|arvit|kabbal/i;
 function doGet(e) {
   if (!e || !e.parameter || e.parameter.key !== KEY) return json({error: 'bad key'});
   if (e.parameter.photos) return json({photos: photos_()});
-  if (e.parameter.minyan) return json(minyan_(e.parameter.debug));
+  if (e.parameter.minyan) return json(minyan_(e.parameter.debug, e.parameter.all));
   const tz = Session.getScriptTimeZone(), now = new Date(), end = new Date(now.getTime() + DAYS * 864e5);
   const events = [];
   CALENDARS.forEach(id => {
@@ -42,9 +42,9 @@ function photos_() {
   return urls;
 }
 // Shomrei Emunah mincha/maariv: read from the "Today's Minyanim" list on shomreiemunah.org
-function minyan_(debug) {
+function minyan_(debug, all) {
   const tz = 'America/New_York', day = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
-  const cache = CacheService.getScriptCache(), hit = !debug && cache.get('minyan-' + day);
+  const cache = CacheService.getScriptCache(), hit = !debug && cache.get('minyan-' + (all ? 'all-' : '') + day);
   if (hit) return JSON.parse(hit);
   const html = UrlFetchApp.fetch(SHUL_HOME, {muteHttpExceptions: true}).getContentText();
   const items = html.match(/<li class="simcal-event[\s\S]*?<\/li>/g) || [];
@@ -54,17 +54,18 @@ function minyan_(debug) {
     const name = ((li.match(/<strong>([^<]*)<span/) || [])[1] || '').trim();
     const text = ((li.match(/simcal-event-title[^>]*>([^<]*)</) || [])[1] || '').trim();
     seen.push(name + ' ' + text);
-    if (!MINYAN_RE.test(name + ' ' + text)) return;
+    if (!all && !MINYAN_RE.test(name + ' ' + text)) return;
     if (ds && Utilities.formatDate(new Date(ds * 1000), tz, 'yyyy-MM-dd') !== day) return;   // stale page from another day
     const t = text.match(/(\d{1,2}):(\d{2})\)?\s*(am|pm)/i);
     if (!t) return;
     let h = +t[1] % 12; if (/pm/i.test(t[3])) h += 12;
     const when = Utilities.parseDate(day + ' ' + h + ':' + t[2], tz, 'yyyy-MM-dd H:mm');
-    out.push({title: name || 'Minyan', start: when.toISOString()});
+    const note = (text.match(/\(([A-Za-z]{1,4})\)\s*$/) || [])[1];
+    out.push(note ? {title: name || 'Minyan', start: when.toISOString(), note: note} : {title: name || 'Minyan', start: when.toISOString()});
   });
   out.sort((x, y) => x.start < y.start ? -1 : 1);
   const res = debug ? {minyanim: out, found: seen} : {minyanim: out};
-  if (!debug && out.length) cache.put('minyan-' + day, JSON.stringify(res), 1800);
+  if (!debug && out.length) cache.put('minyan-' + (all ? 'all-' : '') + day, JSON.stringify(res), 1800);
   return res;
 }
 
