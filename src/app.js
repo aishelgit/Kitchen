@@ -197,36 +197,78 @@ function advice(feels, rain, snowy, early) {
   if (wet) parts.push(wet);
   return parts.join(' · ');
 }
+// Summary for forecast day i: high/low, words, rain chance, what to wear
+function dayInfo(w, i) {
+  const h = w.hourly, d = w.daily, date = d.time[i];
+  const idx = h.time.map((t, k) => [t, k]).filter(([t]) => t.startsWith(date) && +t.slice(11, 13) >= 7 && +t.slice(11, 13) <= 20).map(([, k]) => k);
+  const feels = idx.reduce((a, k) => a + h.apparent_temperature[k], 0) / (idx.length || 1);
+  const rain = Math.max(0, ...idx.map(k => h.precipitation_probability[k] ?? 0));
+  const snowy = idx.some(k => [71, 73, 75, 77, 85, 86].includes(h.weather_code[k]));
+  // "Cold start": mornings (7–9am) at least 15° colder than the afternoon peak, and actually chilly.
+  // Shown for later days, and for today only until 10am.
+  const hr = k => +h.time[k].slice(11, 13), at = ks => ks.map(k => h.apparent_temperature[k]);
+  const morning = Math.min(...at(idx.filter(k => hr(k) <= 9))), peak = Math.max(...at(idx.filter(k => hr(k) >= 12 && hr(k) <= 17)));
+  const nowHr = +fmt(new Date(), HOME.tz, {hour: 'numeric', hour12: false});
+  const early = (peak - morning >= 15 && morning <= 45 && (i === 1 || (i === 0 && nowHr < 10))) ? morning : null;
+  return {date, label: i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : fmt(new Date(date + 'T12:00'), HOME.tz, {weekday: 'long'}),
+          hi: Math.round(d.temperature_2m_max[i]), lo: Math.round(d.temperature_2m_min[i]),
+          desc: WMO[d.weather_code[i]] || '', rain, tip: advice(feels, rain, snowy, early)};
+}
+let WX = null;
 function renderWeather(w) {
-  const h = w.hourly, d = w.daily, today = ymd(new Date(), HOME.tz);
-  const days = d.time.slice(0, 2).map((date, i) => {
-    const idx = h.time.map((t, k) => [t, k]).filter(([t]) => t.startsWith(date) && +t.slice(11, 13) >= 7 && +t.slice(11, 13) <= 20).map(([, k]) => k);
-    const feels = idx.reduce((a, k) => a + h.apparent_temperature[k], 0) / (idx.length || 1);
-    const rain = Math.max(0, ...idx.map(k => h.precipitation_probability[k] ?? 0));
-    const snowy = idx.some(k => [71, 73, 75, 77, 85, 86].includes(h.weather_code[k]));
-    // "Cold start": mornings (7–9am) at least 15° colder than the afternoon peak, and actually chilly.
-    // Shown for tomorrow, and for today only until 10am.
-    const hr = k => +h.time[k].slice(11, 13), at = ks => ks.map(k => h.apparent_temperature[k]);
-    const morning = Math.min(...at(idx.filter(k => hr(k) <= 9))), peak = Math.max(...at(idx.filter(k => hr(k) >= 12 && hr(k) <= 17)));
-    const nowHr = +fmt(new Date(), HOME.tz, {hour: 'numeric', hour12: false});
-    const early = (peak - morning >= 15 && morning <= 45 && (i > 0 || nowHr < 10)) ? morning : null;
-    return {label: i === 0 ? 'Today' : 'Tomorrow', hi: Math.round(d.temperature_2m_max[i]), lo: Math.round(d.temperature_2m_min[i]),
-            desc: WMO[d.weather_code[i]] || '', rain, tip: advice(feels, rain, snowy, early)};
-  });
+  WX = w;
+  const days = [0, 1].map(i => dayInfo(w, i));
   $('wDays').innerHTML = days.map((x, i) => `<li><span class="wl">${x.label}${i === 0 ? ` · now ${Math.round(w.current.temperature_2m)}°` : ''}</span>
     <b>${x.hi}°<i> / ${x.lo}°</i></b><span class="wd">${esc(x.desc)}${x.rain >= 30 ? ` · ${x.rain}% rain` : ''}</span><em>${esc(x.tip)}</em></li>`).join('');
   $('weather').classList.remove('off');
 }
 async function loadWeather() {
-  const url = `https://api.open-meteo.com/v1/forecast?latitude=${HOME.lat}&longitude=${HOME.lon}&current=temperature_2m&hourly=apparent_temperature,precipitation_probability,weather_code&daily=temperature_2m_max,temperature_2m_min,weather_code&temperature_unit=fahrenheit&timezone=${encodeURIComponent(HOME.tz)}&forecast_days=2`;
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${HOME.lat}&longitude=${HOME.lon}&current=temperature_2m&hourly=temperature_2m,apparent_temperature,precipitation_probability,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,weather_code&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=${encodeURIComponent(HOME.tz)}&forecast_days=7`;
   try {
     const w = await (await fetch(url)).json(); renderWeather(w);
-    try { localStorage.setItem('kw2', JSON.stringify(w)); } catch (e) {}
+    try { localStorage.setItem('kw3', JSON.stringify(w)); } catch (e) {}
   } catch (e) {
-    try { const w = JSON.parse(localStorage.getItem('kw2')); if (w) return renderWeather(w); } catch (e2) {}
+    try { const w = JSON.parse(localStorage.getItem('kw3')); if (w) return renderWeather(w); } catch (e2) {}
     $('wNote').textContent = 'Weather shows when this page runs on the tablet';
   }
 }
+
+// ---- tap-to-expand panels (closed after 60s untouched; never open on Shabbat) ----
+const panel = $('panel');
+let panelTimer = 0;
+function openPanel(title, html) {
+  if (document.body.classList.contains('shabbos')) return;
+  $('panelTitle').textContent = title; $('panelBody').innerHTML = html;
+  panel.hidden = false; bumpPanel();
+}
+function closePanel() { panel.hidden = true; clearTimeout(panelTimer); }
+function bumpPanel() { clearTimeout(panelTimer); panelTimer = setTimeout(closePanel, 60e3); }
+$('panelClose').addEventListener('click', closePanel);
+panel.addEventListener('click', e => { if (e.target === panel) closePanel(); else bumpPanel(); });
+
+function weatherPanel() {
+  if (!WX) return;
+  const h = WX.hourly, nowIso = new Date().toLocaleString('sv-SE', {timeZone: HOME.tz}).slice(0, 13);
+  const hourRows = (date, fromNow) => h.time.map((t, k) => [t, k]).filter(([t]) => {
+      const hh = +t.slice(11, 13); return t.startsWith(date) && hh >= 6 && hh <= 22 && hh % 2 === 0 && (!fromNow || t.slice(0, 13) >= nowIso.replace(' ', 'T'));
+    }).map(([t, k]) => {
+      const r = h.precipitation_probability[k] ?? 0, hh = +t.slice(11, 13);
+      return `<tr><td class="ht">${hh % 12 || 12} ${hh < 12 ? 'am' : 'pm'}</td><td><b>${Math.round(h.temperature_2m[k])}°</b></td>
+        <td class="soft">feels ${Math.round(h.apparent_temperature[k])}°</td><td class="soft">${esc(WMO[h.weather_code[k]] || '')}</td>
+        <td class="rain">${r >= 10 ? `<em>${r}%</em><span><i style="width:${r}%"></i></span>` : ''}</td><td class="soft">${Math.round(h.wind_speed_10m[k])} mph</td></tr>`;
+    }).join('');
+  const days = WX.daily.time.map((_, i) => dayInfo(WX, i));
+  const lo = Math.min(...days.map(d => d.lo)), hi = Math.max(...days.map(d => d.hi)), span = (hi - lo) || 1;
+  const week = days.map(d => `<li><span class="dn">${esc(d.label)}</span><span class="soft dd">${esc(d.desc)}${d.rain >= 30 ? ` · ${d.rain}% rain` : ''}</span>
+      <span class="rng"><i>${d.lo}°</i><span class="bar"><span style="left:${(d.lo - lo) / span * 100}%;width:${(d.hi - d.lo) / span * 100}%"></span></span><b>${d.hi}°</b></span>
+      <em>${esc(d.tip)}</em></li>`).join('');
+  const t0 = hourRows(WX.daily.time[0], true);
+  openPanel('Weather · Baltimore', `<div class="pgrid">
+    <div><h3>${t0 ? 'Rest of today' : 'Tomorrow'}</h3><table class="hours">${t0 || hourRows(WX.daily.time[1])}</table>
+    ${t0 ? `<h3>Tomorrow</h3><table class="hours">${hourRows(WX.daily.time[1])}</table>` : ''}</div>
+    <div><h3>7 days</h3><ul class="week">${week}</ul></div></div>`);
+}
+$('weather').addEventListener('click', weatherPanel);
 
 // ---- USD → ILS (Frankfurter / European Central Bank, updated each business day) ----
 async function loadFx() {
