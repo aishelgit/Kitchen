@@ -210,9 +210,15 @@ function advice(feels, rain, snowy, early) {
 function dayInfo(w, i) {
   const h = w.hourly, d = w.daily, date = d.time[i];
   const idx = h.time.map((t, k) => [t, k]).filter(([t]) => t.startsWith(date) && +t.slice(11, 13) >= 7 && +t.slice(11, 13) <= 20).map(([, k]) => k);
-  const feels = idx.reduce((a, k) => a + h.apparent_temperature[k], 0) / (idx.length || 1);
-  const rain = Math.max(0, ...idx.map(k => h.precipitation_probability[k] ?? 0));
-  const snowy = idx.some(k => [71, 73, 75, 77, 85, 86].includes(h.weather_code[k]));
+  // Today follows the clock: the advice uses the next 4 hours from now (what you'd need if you walked out the door),
+  // and rain/snow look at the rest of today. Other days use 7am–8pm.
+  const nowKey = new Date().toLocaleString('sv-SE', {timeZone: HOME.tz}).slice(0, 13).replace(' ', 'T');
+  const ahead = h.time.map((t, k) => [t, k]).filter(([t]) => t.startsWith(date) && t.slice(0, 13) >= nowKey).map(([, k]) => k);
+  const wearIdx = i === 0 && ahead.length ? ahead.slice(0, 5) : idx;
+  const wetIdx = i === 0 && ahead.length ? ahead : idx;
+  const feels = wearIdx.reduce((a, k) => a + h.apparent_temperature[k], 0) / (wearIdx.length || 1);
+  const rain = Math.max(0, ...wetIdx.map(k => h.precipitation_probability[k] ?? 0));
+  const snowy = wetIdx.some(k => [71, 73, 75, 77, 85, 86].includes(h.weather_code[k]));
   // "Cold start": mornings (7–9am) at least 15° colder than the afternoon peak, and actually chilly.
   // Shown for later days, and for today only until 10am.
   const hr = k => +h.time[k].slice(11, 13), at = ks => ks.map(k => h.apparent_temperature[k]);
@@ -581,6 +587,7 @@ function loop() {
   if (now.getSeconds() === 0 || !loop.ran) { renderZmanim(now); renderShabbat(now); renderHeb(now); renderBins(now); loop.ran = true; }
   if (TEST_UNTIL || now.getSeconds() === 0) { if (TEST_UNTIL) renderShabbat(now); renderSys(now); }
   if (now.getSeconds() % 15 === 0) announce(now);
+  if (now.getMinutes() === 1 && now.getSeconds() === 0 && WX) renderWeather(WX);
 }
 loop(); setInterval(loop, 1000);
 if (PHOTO_MODE && CAL) startSlides();
