@@ -270,6 +270,27 @@ function weatherPanel() {
 }
 $('weather').addEventListener('click', weatherPanel);
 
+// Shomrei: every minyan today (and tomorrow, when the script provides it), grouped by tefilla
+async function minyanPanel() {
+  let r = {};
+  try { r = await (await fetch(CAL + (CAL.includes('?') ? '&' : '?') + 'minyan=1&all=1')).json(); } catch (e) {}
+  const group = list => {
+    if (!list || !list.length) return '<p class="soft">No times listed.</p>';
+    const by = {};
+    list.forEach(m => (by[m.title] = by[m.title] || []).push(m));
+    const now = new Date();
+    return Object.entries(by).map(([t, ms]) => `<div class="mg"><h4>${esc(t)}</h4><ul class="chips">${ms.map(m => {
+      const past = new Date(m.start) < now;
+      return `<li class="${past ? 'past' : ''}"><b>${esc(tm(new Date(m.start)))}</b>${m.note ? ` <small>${esc(m.note)}</small>` : ''}</li>`;
+    }).join('')}</ul></div>`).join('');
+  };
+  openPanel('Minyanim · Shomrei Emunah', `<div class="pgrid">
+    <div><h3>Today</h3>${group(r.minyanim)}</div>
+    <div><h3>Tomorrow</h3>${r.tomorrow ? group(r.tomorrow) : '<p class="soft">Tomorrow\'s times aren\'t available yet.</p>'}</div></div>
+    <p class="soft note">From the list on shomreiemunah.org. MS / BM are the shul's own labels for each minyan.</p>`);
+}
+$('minyan').addEventListener('click', minyanPanel);
+
 // ---- USD → ILS (Frankfurter / European Central Bank, updated each business day) ----
 async function loadFx() {
   const end = new Date(), start = new Date(+end - 35 * 864e5), iso = d => d.toISOString().slice(0, 10);
