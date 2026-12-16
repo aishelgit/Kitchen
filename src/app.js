@@ -435,14 +435,24 @@ async function loadMinyan() {
   } catch (e) { $('minyan').hidden = true; }
 }
 
-// ---- Ask Gemini: opens Gemini already listening (needs Fully's "Enable JavaScript Interface") ----
-$('gemini').addEventListener('click', ev => {
-  ev.preventDefault();
+// ---- Ask Gemini (needs Fully's "Enable JavaScript Interface") ----
+// Ways to open Gemini. Google changes which ones work from time to time, so the test row below lets us try them on the tablet.
+const GEM_WAYS = {
+  app:    () => fully.startApplication('com.google.android.apps.bard'),                                        // Gemini app (tap mic)
+  1: () => fully.startIntent('intent:#Intent;action=android.intent.action.VOICE_COMMAND;package=com.google.android.googlequicksearchbox;launchFlags=0x10000000;end'),
+  2: () => fully.startIntent('intent:#Intent;action=android.intent.action.ASSIST;launchFlags=0x10000000;end'),
+  3: () => fully.startIntent('intent:#Intent;action=android.speech.action.VOICE_SEARCH_HANDS_FREE;launchFlags=0x10000000;end'),
+  4: () => fully.startIntent('intent:#Intent;action=android.intent.action.SEARCH_LONG_PRESS;launchFlags=0x10000000;end'),
+  5: () => fully.startIntent('intent:#Intent;action=android.intent.action.VOICE_ASSIST;package=com.google.android.googlequicksearchbox;launchFlags=0x10000000;end'),
+};
+const GEM_MAIN = 'app';   // what the big button uses
+function gem(way) {
   const hint = $('gemHint');
   if (!window.fully) { hint.textContent = 'To use this button, turn on Fully Settings → Advanced Web Settings → Enable JavaScript Interface.'; return; }
-  try { fully.startIntent('intent:#Intent;action=android.intent.action.VOICE_COMMAND;launchFlags=0x10000000;end'); hint.textContent = ''; }
-  catch (e) { try { fully.startApplication('com.google.android.apps.bard'); } catch (e2) { hint.textContent = 'Could not open Gemini: ' + e2; } }
-});
+  try { GEM_WAYS[way](); hint.textContent = ''; } catch (e) { hint.textContent = `Way ${way} failed: ${e}`; }
+}
+$('gemini').addEventListener('click', ev => { ev.preventDefault(); gem(GEM_MAIN); });
+document.querySelectorAll('[data-gem]').forEach(b => b.addEventListener('click', () => gem(b.dataset.gem)));
 
 // ---- always fit one screen on wide displays (shrink a little if needed) ----
 const mainEl = document.querySelector('main');
