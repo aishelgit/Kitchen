@@ -436,7 +436,8 @@ async function loadMinyan() {
 }
 
 // ---- Ask Gemini (needs Fully's "Enable JavaScript Interface") ----
-// Ways to open Gemini. Google changes which ones work from time to time, so the test row below lets us try them on the tablet.
+// Ways to open Gemini. Dec 2026 test on the tablet: only 'app' reliably opens Gemini; the listening intents now open Google search
+// or quit immediately (VOICE_COMMAND worked until a Google update). Kept here in case Google changes it back.
 const GEM_WAYS = {
   app:    () => fully.startApplication('com.google.android.apps.bard'),                                        // Gemini app (tap mic)
   1: () => fully.startIntent('intent:#Intent;action=android.intent.action.VOICE_COMMAND;package=com.google.android.googlequicksearchbox;launchFlags=0x10000000;end'),
