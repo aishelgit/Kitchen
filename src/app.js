@@ -1,5 +1,6 @@
 import {Location, Zmanim, HDate, HebrewCalendar, flags} from '@hebcal/core';
 import {DafYomi} from '@hebcal/learning';
+import {WORDS} from './words.js';
 
 // ---- settings (edit these if needed) ----
 const HOME = {lat: 39.373, lon: -76.668, tz: 'America/New_York', name: 'Baltimore'};
@@ -56,7 +57,17 @@ function computeDay(now) {
     alot: z.alotHaShachar(), tzeit: z.tzeit(HAVDALAH_DEG), events, hd: new HDate(day),
     jlmCandles: jlmEv.find(e => e.getDesc() === 'Candle lighting' && e.eventTime > now)};
   try { $('daf').textContent = new DafYomi(day).render('en'); } catch (e) { $('daf').textContent = ''; }
-  renderZmanim(now); renderShabbat(now); renderHeb.last = null; renderHeb(now); renderCountdown(now); renderBins(now);
+  renderZmanim(now); renderShabbat(now); renderHeb.last = null; renderHeb(now); renderCountdown(now); renderBins(now); renderWord(day);
+}
+
+// ---- Hebrew word of the day ----
+function wordFor(date) {
+  const start = Date.UTC(date.getFullYear(), 0, 0), n = Math.floor((Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) - start) / 864e5);
+  return WORDS[(n + date.getFullYear() * 7) % WORDS.length];
+}
+function renderWord(day) {
+  const [he, tr, en] = wordFor(day);
+  $('wordHe').textContent = he; $('wordTr').textContent = tr; $('wordEn').textContent = en;
 }
 
 // ---- aliyah countdown ----
@@ -339,6 +350,14 @@ function shabbatPanel() {
 }
 $('shBox').addEventListener('click', shabbatPanel);
 
+// Word of the day: this week's words
+$('wordBox').addEventListener('click', () => {
+  const base = homeNoon(new Date());
+  const rows = [-3, -2, -1, 0, 1, 2, 3].map(k => { const d = new Date(+base + k * 864e5), [he, tr, en] = wordFor(d);
+    return `<tr${k === 0 ? ' class="today"' : ''}><td class="ht"><b>${esc(k === 0 ? 'Today' : fmt(d, HOME.tz, {weekday: 'short'}))}</b></td><td class="he big" lang="he" dir="rtl">${esc(he)}</td><td>${esc(tr)}</td><td class="soft">${esc(en)}</td></tr>`; }).join('');
+  openPanel('Hebrew word of the day', `<table class="hours words">${rows}</table>`);
+});
+
 // Family calendar: everything in the next 7 days
 function calPanel() {
   openPanel('Family calendar · next 7 days', `<ul class="z callist">${calRows(CALLIST, 100) || '<li class="empty">Nothing on the calendar this week</li>'}</ul>`);
@@ -379,6 +398,20 @@ const CAL = (() => {
   return u;
 })();
 let CALLIST = [];
+// Show as many upcoming events as fit in the space left in the right column (at least 3)
+function fitCal() {
+  const ul = $('calList'), main = document.querySelector('main');
+  requestAnimationFrame(() => {
+    if (innerWidth < 1000) return;                      // phones scroll normally
+    main.style.zoom = '';
+    let rows = [...ul.children].filter(li => !li.classList.contains('day'));
+    while (rows.length > 3 && main.scrollHeight > innerHeight) {
+      const last = rows.pop(), prev = last.previousElementSibling; last.remove();
+      if (prev && prev.classList.contains('day') && !prev.nextElementSibling) prev.remove();
+    }
+    fit();
+  });
+}
 function calRows(list, max) {
   const now = new Date(), today = ymd(now, HOME.tz), tmrw = ymd(new Date(+now + 864e5), HOME.tz);
   const todayIso = new Date(now.toLocaleString('en-US', {timeZone: HOME.tz})).toLocaleDateString('en-CA');
@@ -408,7 +441,7 @@ async function loadCal() {
     });
     CALLIST = list;
     let lastDay = '';
-    const items = list.slice(0, 4).map(e => {
+    const items = list.slice(0, 10).map(e => {
       const d = e.allDay ? new Date((e.start < todayIso ? todayIso : e.start) + 'T12:00') : new Date(e.start), key = ymd(d, HOME.tz);
       const day = key === today ? 'Today' : key === tmrw ? 'Tomorrow' : fmt(d, HOME.tz, {weekday: 'long', month: 'short', day: 'numeric'});
       const head = day !== lastDay ? `<li class="day">${esc(day)}</li>` : ''; lastDay = day;
@@ -416,6 +449,7 @@ async function loadCal() {
     });
     $('calList').innerHTML = items.length ? items.join('') : '<li class="empty">Nothing on the calendar this week</li>';
     $('calBox').hidden = false;
+    fitCal();
   } catch (e) { $('calList').innerHTML = '<li class="empty">Calendar unavailable</li>'; $('calBox').hidden = false; }
 }
 
@@ -435,25 +469,6 @@ async function loadMinyan() {
   } catch (e) { $('minyan').hidden = true; }
 }
 
-// ---- Ask Gemini (needs Fully's "Enable JavaScript Interface") ----
-// Ways to open Gemini. Dec 2026 test on the tablet: only 'app' reliably opens Gemini; the listening intents now open Google search
-// or quit immediately (VOICE_COMMAND worked until a Google update). Kept here in case Google changes it back.
-const GEM_WAYS = {
-  app:    () => fully.startApplication('com.google.android.apps.bard'),                                        // Gemini app (tap mic)
-  1: () => fully.startIntent('intent:#Intent;action=android.intent.action.VOICE_COMMAND;package=com.google.android.googlequicksearchbox;launchFlags=0x10000000;end'),
-  2: () => fully.startIntent('intent:#Intent;action=android.intent.action.ASSIST;launchFlags=0x10000000;end'),
-  3: () => fully.startIntent('intent:#Intent;action=android.speech.action.VOICE_SEARCH_HANDS_FREE;launchFlags=0x10000000;end'),
-  4: () => fully.startIntent('intent:#Intent;action=android.intent.action.SEARCH_LONG_PRESS;launchFlags=0x10000000;end'),
-  5: () => fully.startIntent('intent:#Intent;action=android.intent.action.VOICE_ASSIST;package=com.google.android.googlequicksearchbox;launchFlags=0x10000000;end'),
-};
-const GEM_MAIN = 'app';   // what the big button uses
-function gem(way) {
-  const hint = $('gemHint');
-  if (!window.fully) { hint.textContent = 'To use this button, turn on Fully Settings → Advanced Web Settings → Enable JavaScript Interface.'; return; }
-  try { GEM_WAYS[way](); hint.textContent = ''; } catch (e) { hint.textContent = `Way ${way} failed: ${e}`; }
-}
-$('gemini').addEventListener('click', ev => { ev.preventDefault(); gem(GEM_MAIN); });
-document.querySelectorAll('[data-gem]').forEach(b => b.addEventListener('click', () => gem(b.dataset.gem)));
 
 // ---- always fit one screen on wide displays (shrink a little if needed) ----
 const mainEl = document.querySelector('main');

@@ -60,7 +60,7 @@ h2{font:500 14px/1.2 Rubik,sans-serif;color:var(--soft);margin:0}
 #minyanList li{background:var(--bg);border-radius:10px;padding:4px 9px;font-size:15px;font-weight:700;white-space:nowrap}
 #minyanList li.lbl{background:none;padding:4px 2px 4px 6px;font-weight:400;color:var(--soft)}
 #minyanList li b{font-weight:700}#minyanList li.next{background:var(--blue);color:#fff}
-#calBox{display:flex;flex-direction:column;gap:14px}#calBox[hidden]{display:none}
+#calBox{display:flex;flex-direction:column;gap:14px;min-height:0}#calBox[hidden]{display:none}
 #calList li.empty{display:block;color:var(--soft)}
 #calList li{grid-template-columns:4.6em minmax(0,1fr);padding-block:3px}
 #calList li.day{display:block;font-size:14px;font-weight:500;color:var(--soft);padding:8px 10px 0}
@@ -103,6 +103,13 @@ ul.chips li.past{opacity:.45}ul.chips small{color:var(--soft);font-size:13px}
 table.hours td.he{text-align:right;font-family:'Frank Ruhl Libre',serif}
 .pbtn{min-height:48px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:500 16px Rubik,sans-serif;margin-top:14px}
 #shBox{display:grid;gap:12px}
+#wordBox{margin-top:auto;border-top:1px solid var(--line);padding-top:12px;display:grid;gap:6px;cursor:pointer}
+.word{margin:0;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+#wordHe{font:700 30px/1.1 'Frank Ruhl Libre',serif;color:var(--blue)}
+#wordTr{font-weight:500}#wordEn{color:var(--soft)}
+body.shabbos #wordBox{cursor:default}
+table.words td.big{font:700 24px 'Frank Ruhl Libre',serif;color:var(--blue)}
+table.words tr.today td{background:var(--bg)}
 .callist li{grid-template-columns:5em minmax(0,1fr)}
 #wNote{margin:0;color:var(--soft);font-size:15px}#weather:not(.off) #wNote{display:none}#weather.off #wDays{display:none}
 .fig{position:relative;height:clamp(120px,19vh,170px)}
@@ -188,11 +195,8 @@ body.photos #slides{display:block}
     <p id="shSub"></p>
     <ul class="z" id="shRows"></ul></div>
     <div id="calBox" hidden><h2>Family calendar</h2><ul class="z" id="calList"></ul></div>
-    <a class="ask" id="gemini" href="#" role="button">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2c.6 5.3 4.7 9.4 10 10-5.3.6-9.4 4.7-10 10-.6-5.3-4.7-9.4-10-10 5.3-.6 9.4-4.7 10-10z"/></svg>
-      Ask Gemini
-    </a>
-    <p class="note" id="gemHint" role="status"></p>
+    <div id="wordBox"><h2>Hebrew word of the day</h2>
+      <p class="word"><span id="wordHe" lang="he" dir="rtl"></span><span><b id="wordTr"></b> <span id="wordEn"></span></span></p></div>
     <p class="note">Candle lighting 18 min before sunset · Havdalah and tzeit at 8.5°. Check against your shul's luach.</p>
   </section>
 </main>
