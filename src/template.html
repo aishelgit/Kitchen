@@ -108,8 +108,19 @@ table.hours td.he{text-align:right;font-family:'Frank Ruhl Libre',serif}
 #wordHe{font:700 30px/1.1 'Frank Ruhl Libre',serif;color:var(--blue)}
 #wordTr{font-weight:500}#wordEn{color:var(--soft)}
 body.shabbos #wordBox{cursor:default}
-table.words td.big{font:700 24px 'Frank Ruhl Libre',serif;color:var(--blue)}
-table.words tr.today td{background:var(--bg)}
+#wordBox::after{content:"Tap for an example sentence";display:block;text-align:right;font-size:12px;color:var(--soft)}
+body.shabbos #wordBox::after{display:none}
+.wtoday{background:var(--bg);border-radius:16px;padding:16px 20px;text-align:center}
+.wtoday p{margin:4px 0}
+.whe{font:700 22px 'Frank Ruhl Libre',serif;color:var(--blue)}.whe.big{font-size:46px}
+.wex{font:500 18px 'Frank Ruhl Libre',serif}.wex.big{font-size:28px;margin-top:12px!important}
+.wexen{color:var(--soft);font-size:15px}.wtoday .wexen{font-size:18px}
+ul.wweek{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 24px}
+@media(max-width:800px){ul.wweek{grid-template-columns:minmax(0,1fr)}}
+ul.wweek li{display:grid;grid-template-columns:3em auto minmax(0,1fr);gap:2px 10px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--line)}
+ul.wweek .wday{color:var(--soft);font-size:14px}
+ul.wweek .wex,ul.wweek .wexen{grid-column:2/-1;text-align:start}
+ul.wweek .wex{text-align:right}
 .callist li{grid-template-columns:5em minmax(0,1fr)}
 #wNote{margin:0;color:var(--soft);font-size:15px}#weather:not(.off) #wNote{display:none}#weather.off #wDays{display:none}
 .fig{position:relative;height:clamp(120px,19vh,170px)}

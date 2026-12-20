@@ -350,12 +350,24 @@ function shabbatPanel() {
 }
 $('shBox').addEventListener('click', shabbatPanel);
 
-// Word of the day: this week's words
+// Word of the day: today's word with an example sentence, plus the surrounding days
 $('wordBox').addEventListener('click', () => {
   const base = homeNoon(new Date());
-  const rows = [-3, -2, -1, 0, 1, 2, 3].map(k => { const d = new Date(+base + k * 864e5), [he, tr, en] = wordFor(d);
-    return `<tr${k === 0 ? ' class="today"' : ''}><td class="ht"><b>${esc(k === 0 ? 'Today' : fmt(d, HOME.tz, {weekday: 'short'}))}</b></td><td class="he big" lang="he" dir="rtl">${esc(he)}</td><td>${esc(tr)}</td><td class="soft">${esc(en)}</td></tr>`; }).join('');
-  openPanel('Hebrew word of the day', `<table class="hours words">${rows}</table>`);
+  const [he, tr, en, exHe, exEn] = wordFor(base);
+  const others = [-3, -2, -1, 1, 2, 3].map(k => { const d = new Date(+base + k * 864e5), [h2, t2, e2, x2, y2] = wordFor(d);
+    return `<li><span class="wday">${esc(fmt(d, HOME.tz, {weekday: 'short'}))}</span><span class="whe" lang="he" dir="rtl">${esc(h2)}</span>
+      <span><b>${esc(t2)}</b> · ${esc(e2)}</span><span class="wex" lang="he" dir="rtl">${esc(x2)}</span><span class="wexen">${esc(y2)}</span></li>`; }).join('');
+  openPanel('Hebrew word of the day', `<div class="wtoday"><p class="whe big" lang="he" dir="rtl">${esc(he)}</p>
+      <p><b>${esc(tr)}</b> · ${esc(en)}</p>
+      <p class="wex big" lang="he" dir="rtl">${esc(exHe)}</p><p class="wexen">${esc(exEn)}</p></div>
+    <h3>This week</h3><ul class="wweek">${others}</ul>`);
+});
+
+// Diagnostics panel
+document.querySelector('section h2').addEventListener('click', () => {
+  let log = []; try { log = JSON.parse(localStorage.getItem('kLog') || '[]'); } catch (e) {}
+  const rows = log.slice().reverse().map(([t, m]) => `<tr><td class="ht"><b>${esc(fmt(new Date(t), HOME.tz, {weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'}))}</b></td><td>${esc(m)}</td></tr>`).join('');
+  openPanel('Dashboard log', rows ? `<table class="hours">${rows}</table>` : '<p class="soft">Nothing logged yet.</p>');
 });
 
 // Family calendar: everything in the next 7 days
@@ -511,10 +523,11 @@ function fullyShabbat(on) {
       if (prev) {
         fully.setStringSetting('timeToScreensaverV2', prev.saver);
         fully.setBooleanSetting('motionDetection', prev.motion);
-        localStorage.removeItem('kPrev');
+        localStorage.removeItem('kPrev'); fullyShabbat.restored = true;
       }
     }
   } catch (e) { fullyShabbat.err = String(e); }
+  if (on || fullyShabbat.restored) logEvent((on ? 'Shabbat mode ON' : 'Shabbat mode OFF') + (PHOTO_MODE ? ' (from slideshow page)' : ''));
 }
 // Read Fully's real settings back, so the screen can show whether the switch actually happened
 function fullyState() {
@@ -546,6 +559,22 @@ function renderSys(now) {
   }
   el.textContent = msg; el.classList.toggle('bad', bad);
 }
+
+// ---- diagnostics: notice when this page was asleep, and when Shabbat mode switched (tap "Baltimore" to see) ----
+function logEvent(msg) {
+  try {
+    const log = JSON.parse(localStorage.getItem('kLog') || '[]');
+    log.push([new Date().toISOString(), msg]); localStorage.setItem('kLog', JSON.stringify(log.slice(-40)));
+  } catch (e) {}
+}
+function heartbeat() {
+  try {
+    const key = PHOTO_MODE ? 'kBeatP' : 'kBeat', last = +localStorage.getItem(key) || 0, now = Date.now();
+    if (last && now - last > 5 * 6e4) logEvent(`${PHOTO_MODE ? 'Slideshow' : 'Dashboard'} page was asleep for ${Math.round((now - last) / 6e4)} min`);
+    localStorage.setItem(key, String(now));
+  } catch (e) {}
+}
+setInterval(heartbeat, 6e4); setTimeout(heartbeat, 0);
 
 // ---- spoken reminders (Fully text-to-speech; plays through the paired Kitchen Speaker) ----
 function say(text) {
