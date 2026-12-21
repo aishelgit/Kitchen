@@ -369,14 +369,14 @@ $('fx').addEventListener('click', () => {
   if (!FX) return;
   const r = FX.rate, money = (n, d = 2) => n.toLocaleString('en-US', {minimumFractionDigits: d, maximumFractionDigits: d});
   const asOf = FX.date === ymdIso(new Date()) ? 'today' : fmt(new Date(FX.date + 'T12:00'), HOME.tz, {weekday: 'short', month: 'short', day: 'numeric'});
-  const presets = [['$', 100], ['$', 1000], ['$', 10000], ['₪', 1000], ['₪', 5000], ['₪', 10000]];
+  const presets = [['$', 100], ['$', 1000], ['$', 10000], ['₪', 1000], ['₪', 5000], ['₪', 10000], ['₪', 1e6], ['₪', 2e6], ['₪', 3e6], ['₪', 4e6]];
   openPanel('Dollar ⇄ shekel', `<p class="soft">$1 = <b>₪${r.toFixed(3)}</b> · ₪1 = <b>$${(1 / r).toFixed(3)}</b> · official rate of ${esc(asOf)}</p>
     <div class="conv">
       <label><span>Dollars</span><div class="cin"><i>$</i><input id="cUsd" type="text" inputmode="decimal" autocomplete="off" value="1,000"></div></label>
       <span class="ceq" aria-hidden="true">⇄</span>
       <label><span>Shekels</span><div class="cin"><i>₪</i><input id="cIls" type="text" inputmode="decimal" autocomplete="off"></div></label>
     </div>
-    <div class="presets">${presets.map(([c, n]) => `<button type="button" class="pbtn" data-c="${c}" data-n="${n}">${c}${n.toLocaleString('en-US')}</button>`).join('')}</div>
+    <div class="presets">${presets.map(([c, n]) => `<button type="button" class="pbtn" data-c="${c}" data-n="${n}">${c}${n >= 1e6 ? n / 1e6 + ' million' : n.toLocaleString('en-US')}</button>`).join('')}</div>
     <p class="soft note">Banks and transfer services usually give a somewhat worse rate than this official one, so expect a bit less in practice.</p>`);
   const usd = $('cUsd'), ils = $('cIls'), num = v => parseFloat(String(v).replace(/[^0-9.]/g, '')) || 0;
   const fromUsd = () => { ils.value = money(num(usd.value) * r); };
