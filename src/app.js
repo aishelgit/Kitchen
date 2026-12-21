@@ -387,15 +387,17 @@ function comingPanel() {
 document.querySelector('.up').addEventListener('click', e => { e.stopPropagation(); comingPanel(); });
 
 // ---- USD → ILS (Frankfurter / European Central Bank, updated each business day) ----
+const ymdIso = d => d.toLocaleDateString('en-CA', {timeZone: HOME.tz});
 async function loadFx() {
   const end = new Date(), start = new Date(+end - 35 * 864e5), iso = d => d.toISOString().slice(0, 10);
   try {
-    const r = await (await fetch(`https://api.frankfurter.dev/v1/${iso(start)}..?base=USD&symbols=ILS`)).json();
+    const r = await (await fetch(`https://api.frankfurter.dev/v1/${iso(start)}..?base=USD&symbols=ILS`, {cache: 'no-store'})).json();
     const pts = Object.entries(r.rates).map(([d, v]) => [d, v.ILS]);
     if (!pts.length) throw 0;
     const [lastD, last] = pts[pts.length - 1], first = pts[0][1], ch = (last - first) / first * 100;
     $('fxRate').textContent = '₪' + last.toFixed(3);
-    $('fxCh').textContent = `${ch >= 0 ? '▲' : '▼'} ${Math.abs(ch).toFixed(1)}% in 30 days`;
+    const asOf = lastD === ymdIso(new Date()) ? 'today' : fmt(new Date(lastD + 'T12:00'), HOME.tz, {weekday: 'short', month: 'short', day: 'numeric'});
+    $('fxCh').textContent = `${ch >= 0 ? '▲' : '▼'} ${Math.abs(ch).toFixed(1)}% in 30 days · rate of ${asOf}`;
     const vals = pts.map(p => p[1]), lo = Math.min(...vals), hi = Math.max(...vals), sp = $('fxSpark');
     const W = 120, H = 34, xy = vals.map((v, i) => `${(i / (vals.length - 1 || 1) * W).toFixed(1)},${(H - 3 - (v - lo) / ((hi - lo) || 1) * (H - 6)).toFixed(1)}`);
     sp.innerHTML = `<polyline points="${xy.join(' ')}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>`;
@@ -647,7 +649,7 @@ function loop() {
 loop(); setInterval(loop, 1000);
 if (PHOTO_MODE && CAL) startSlides();
 loadWeather(); setInterval(loadWeather, 15 * 6e4);
-loadFx(); setInterval(loadFx, 3 * 36e5);
+loadFx(); setInterval(loadFx, 36e5);
 loadCal(); setInterval(loadCal, 10 * 6e4);
 loadMinyan(); setInterval(loadMinyan, 10 * 6e4);
 // reload once a day at ~3am so the page never goes stale
