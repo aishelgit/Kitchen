@@ -103,6 +103,16 @@ ul.chips li.past{opacity:.45}ul.chips small{color:var(--soft);font-size:13px}
 table.hours td.he{text-align:right;font-family:'Frank Ruhl Libre',serif}
 .pbtn{min-height:48px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:500 16px Rubik,sans-serif;margin-top:14px}
 #shBox{display:grid;gap:12px}
+#fx{cursor:pointer}
+.conv{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:16px;align-items:end;margin:18px 0}
+@media(max-width:700px){.conv{grid-template-columns:minmax(0,1fr)}.ceq{display:none}}
+.conv label span{display:block;font-size:15px;color:var(--soft);margin-bottom:6px}
+.cin{display:flex;align-items:center;gap:8px;background:var(--bg);border:2px solid var(--line);border-radius:14px;padding:6px 14px}
+.cin:focus-within{border-color:var(--blue)}
+.cin i{font-style:normal;font:700 30px Rubik,sans-serif;color:var(--soft)}
+.cin input{flex:1;min-width:0;border:0;background:transparent;color:var(--ink);font:700 34px Rubik,sans-serif;padding:6px 0;outline:none}
+.ceq{font-size:28px;color:var(--soft);padding-bottom:14px}
+.presets{display:flex;flex-wrap:wrap;gap:8px}.presets .pbtn{margin-top:0;font-size:17px}
 #wordBox{margin-top:auto;border-top:1px solid var(--line);padding-top:12px;display:grid;gap:6px;cursor:pointer}
 .word{margin:0;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
 #wordHe{font:700 30px/1.1 'Frank Ruhl Libre',serif;color:var(--blue)}

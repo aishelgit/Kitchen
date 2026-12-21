@@ -271,6 +271,7 @@ function closePanel() { panel.hidden = true; clearTimeout(panelTimer); }
 function bumpPanel() { clearTimeout(panelTimer); panelTimer = setTimeout(closePanel, 60e3); }
 $('panelClose').addEventListener('click', closePanel);
 panel.addEventListener('click', e => { if (e.target === panel) closePanel(); else bumpPanel(); });
+panel.addEventListener('input', bumpPanel);
 
 function weatherPanel() {
   if (!WX) return;
@@ -363,6 +364,31 @@ $('wordBox').addEventListener('click', () => {
     <h3>This week</h3><ul class="wweek">${others}</ul>`);
 });
 
+// Exchange rate: quick $ ⇄ ₪ converter at today's reference rate
+$('fx').addEventListener('click', () => {
+  if (!FX) return;
+  const r = FX.rate, money = (n, d = 2) => n.toLocaleString('en-US', {minimumFractionDigits: d, maximumFractionDigits: d});
+  const asOf = FX.date === ymdIso(new Date()) ? 'today' : fmt(new Date(FX.date + 'T12:00'), HOME.tz, {weekday: 'short', month: 'short', day: 'numeric'});
+  const presets = [['$', 100], ['$', 1000], ['$', 10000], ['₪', 1000], ['₪', 5000], ['₪', 10000]];
+  openPanel('Dollar ⇄ shekel', `<p class="soft">$1 = <b>₪${r.toFixed(3)}</b> · ₪1 = <b>$${(1 / r).toFixed(3)}</b> · official rate of ${esc(asOf)}</p>
+    <div class="conv">
+      <label><span>Dollars</span><div class="cin"><i>$</i><input id="cUsd" type="text" inputmode="decimal" autocomplete="off" value="1,000"></div></label>
+      <span class="ceq" aria-hidden="true">⇄</span>
+      <label><span>Shekels</span><div class="cin"><i>₪</i><input id="cIls" type="text" inputmode="decimal" autocomplete="off"></div></label>
+    </div>
+    <div class="presets">${presets.map(([c, n]) => `<button type="button" class="pbtn" data-c="${c}" data-n="${n}">${c}${n.toLocaleString('en-US')}</button>`).join('')}</div>
+    <p class="soft note">Banks and transfer services usually give a somewhat worse rate than this official one, so expect a bit less in practice.</p>`);
+  const usd = $('cUsd'), ils = $('cIls'), num = v => parseFloat(String(v).replace(/[^0-9.]/g, '')) || 0;
+  const fromUsd = () => { ils.value = money(num(usd.value) * r); };
+  const fromIls = () => { usd.value = money(num(ils.value) / r); };
+  usd.addEventListener('input', fromUsd); ils.addEventListener('input', fromIls);
+  [usd, ils].forEach(el => el.addEventListener('focus', () => el.select()));
+  document.querySelectorAll('.presets [data-c]').forEach(b => b.addEventListener('click', () => {
+    if (b.dataset.c === '$') { usd.value = money(+b.dataset.n, 0); fromUsd(); } else { ils.value = money(+b.dataset.n, 0); fromIls(); }
+  }));
+  fromUsd();
+});
+
 // Diagnostics panel
 document.querySelector('section h2').addEventListener('click', () => {
   let log = []; try { log = JSON.parse(localStorage.getItem('kLog') || '[]'); } catch (e) {}
@@ -387,6 +413,7 @@ function comingPanel() {
 document.querySelector('.up').addEventListener('click', e => { e.stopPropagation(); comingPanel(); });
 
 // ---- USD → ILS (Frankfurter / European Central Bank, updated each business day) ----
+let FX = null;
 const ymdIso = d => d.toLocaleDateString('en-CA', {timeZone: HOME.tz});
 async function loadFx() {
   const end = new Date(), start = new Date(+end - 35 * 864e5), iso = d => d.toISOString().slice(0, 10);
@@ -395,6 +422,7 @@ async function loadFx() {
     const pts = Object.entries(r.rates).map(([d, v]) => [d, v.ILS]);
     if (!pts.length) throw 0;
     const [lastD, last] = pts[pts.length - 1], first = pts[0][1], ch = (last - first) / first * 100;
+    FX = {rate: last, date: lastD};
     $('fxRate').textContent = '₪' + last.toFixed(3);
     const asOf = lastD === ymdIso(new Date()) ? 'today' : fmt(new Date(lastD + 'T12:00'), HOME.tz, {weekday: 'short', month: 'short', day: 'numeric'});
     $('fxCh').textContent = `${ch >= 0 ? '▲' : '▼'} ${Math.abs(ch).toFixed(1)}% in 30 days · rate of ${asOf}`;
