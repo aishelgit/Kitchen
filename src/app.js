@@ -8,6 +8,13 @@ const JLM = {tz: 'Asia/Jerusalem', name: 'Jerusalem'};
 const CANDLE_MINS = 18;      // Baltimore candle lighting, minutes before sunset
 const HAVDALAH_DEG = 8.5;    // havdalah / tzeit: sun 8.5° below horizon
 const ALIYAH = '2027-07-26';  // aliyah date
+// Upcoming trips: kept OUT of this public code. Add to the tablet's Start URL, e.g. &trip=Name|YYYY-MM-DDTHH:MM
+// (several &trip= allowed). They're remembered on the tablet; each disappears after its departure time.
+const TRIPS = (() => {
+  let list = new URLSearchParams(location.search).getAll('trip');
+  try { if (list.length) localStorage.setItem('kTrips', JSON.stringify(list)); else list = JSON.parse(localStorage.getItem('kTrips') || '[]'); } catch (e) {}
+  return list.map(t => t.split('|')).filter(([n, w]) => n && w && !isNaN(new Date(w))).map(([n, w]) => [n, w, '']);
+})();
 const BINS = {5: 'Trash', 1: 'Recycling'};  // pickup weekday (0=Sun) → what
 const CANDLE_WARN = [30, 15];
 const NO_HIGHLIGHT = [];  // zmanim listed but never highlighted as next  // spoken reminders, minutes before candle lighting
@@ -57,7 +64,7 @@ function computeDay(now) {
     alot: z.alotHaShachar(), tzeit: z.tzeit(HAVDALAH_DEG), events, hd: new HDate(day),
     jlmCandles: jlmEv.find(e => e.getDesc() === 'Candle lighting' && e.eventTime > now)};
   try { $('daf').textContent = new DafYomi(day).render('en'); } catch (e) { $('daf').textContent = ''; }
-  renderZmanim(now); renderShabbat(now); renderHeb.last = null; renderHeb(now); renderCountdown(now); renderBins(now); renderWord(day);
+  renderZmanim(now); renderShabbat(now); renderHeb.last = null; renderHeb(now); renderCountdown(now); renderBins(now); renderWord(day); renderTrips(now);
 }
 
 // ---- Hebrew word of the day ----
@@ -77,6 +84,21 @@ function renderCountdown(now) {
   const days = Math.round((Date.UTC(y, m - 1, d) - Date.UTC(ty, tm_ - 1, td)) / 864e5);
   $('aliyahN').textContent = days > 0 ? days.toLocaleString('en-US') : '0';
   $('aliyahL').textContent = days > 1 ? 'days until aliyah' : days === 1 ? 'day until aliyah!' : 'Welcome home!';
+}
+
+// ---- trip countdown ----
+function renderTrips(now) {
+  const el = $('trips');
+  const [tm_, td, ty] = ymd(now, HOME.tz).split('/').map(Number);
+  const items = TRIPS.map(([name, when, note]) => {
+    const dep = new Date(when), [y, m, d] = when.slice(0, 10).split('-').map(Number);
+    const days = Math.round((Date.UTC(y, m - 1, d) - Date.UTC(ty, tm_ - 1, td)) / 864e5);
+    if (dep < now) return '';
+    const when2 = days > 1 ? fmt(dep, HOME.tz, {weekday: 'short', month: 'short', day: 'numeric'}) : `leaving ${tm(dep)}`;
+    const head = days > 1 ? `<b>${days} days</b><span>until ${esc(name)}</span>` : `<b>${esc(name)} ${days === 1 ? 'tomorrow' : 'today'}!</b>`;
+    return `<li>${head}<small>${esc([when2, note].filter(Boolean).join(' · '))}</small></li>`;
+  }).filter(Boolean);
+  el.innerHTML = items.join(''); el.hidden = !items.length;
 }
 
 // ---- trash & recycling: evening before (from 4pm) and the morning of (until noon) ----
@@ -669,7 +691,7 @@ function loop() {
   const now = new Date();
   if (ymd(now, HOME.tz) !== state.day) computeDay(now);
   tickClocks(now); tickSlideInfo(now);
-  if (now.getSeconds() === 0 || !loop.ran) { renderZmanim(now); renderShabbat(now); renderHeb(now); renderBins(now); loop.ran = true; }
+  if (now.getSeconds() === 0 || !loop.ran) { renderZmanim(now); renderShabbat(now); renderHeb(now); renderBins(now); renderTrips(now); loop.ran = true; }
   if (TEST_UNTIL || now.getSeconds() === 0) { if (TEST_UNTIL) renderShabbat(now); renderSys(now); }
   if (now.getSeconds() % 15 === 0) announce(now);
   if (now.getMinutes() === 1 && now.getSeconds() === 0 && WX) renderWeather(WX);

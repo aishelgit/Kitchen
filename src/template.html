@@ -104,6 +104,10 @@ table.hours td.he{text-align:right;font-family:'Frank Ruhl Libre',serif}
 .pbtn{min-height:48px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:500 16px Rubik,sans-serif;margin-top:14px}
 #shBox{display:grid;gap:12px}
 #fx{cursor:pointer}
+#trips{list-style:none;margin:0;padding:0;display:grid;gap:8px}#trips[hidden]{display:none}
+#trips li{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;background:var(--bg);border-radius:14px;padding:10px 14px}
+#trips b{font:700 26px/1.1 Rubik,sans-serif;color:var(--sun)}#trips span{font-weight:500}
+#trips small{flex-basis:100%;font-size:13px;color:var(--soft)}
 .conv{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:16px;align-items:end;margin:18px 0}
 @media(max-width:700px){.conv{grid-template-columns:minmax(0,1fr)}.ceq{display:none}}
 .conv label span{display:block;font-size:15px;color:var(--soft);margin-bottom:6px}
@@ -194,6 +198,7 @@ body.photos #slides{display:block}
       <div class="tile"><b id="aliyahN" class="big"></b><span id="aliyahL"></span><small>July 26, 2027</small></div>
       <div class="tile off" id="fx"><span>$1 =</span><b id="fxRate" class="big">₪</b><svg id="fxSpark" viewBox="0 0 120 34" preserveAspectRatio="none" aria-hidden="true"></svg><small id="fxCh">Loading rate…</small></div>
     </div>
+    <ul id="trips" hidden></ul>
     <div id="weather" class="off">
       <ul id="wDays"></ul><p id="wNote">Loading weather…</p>
     </div>
