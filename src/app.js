@@ -16,8 +16,8 @@ const TRIPS = (() => {
   return list.map(t => t.split('|')).filter(([n, w]) => n && w && !isNaN(new Date(w))).map(([n, w]) => [n, w, '']);
 })();
 const BINS = {5: 'Trash', 1: 'Recycling'};  // pickup weekday (0=Sun) → what
-const CANDLE_WARN = [30, 15];
-const NO_HIGHLIGHT = [];  // zmanim listed but never highlighted as next  // spoken reminders, minutes before candle lighting
+const CANDLE_WARN = [30, 15, 10, 5, 0];  // spoken reminders, minutes before candle lighting (0 = at candle lighting)
+const NO_HIGHLIGHT = [];  // zmanim listed but never highlighted as next
 // -----------------------------------------
 
 const homeLoc = new Location(HOME.lat, HOME.lon, false, HOME.tz, HOME.name, 'US');
@@ -637,8 +637,8 @@ function say(text) {
   return false;
 }
 function announce(now) {
-  if (shabbatWindow(now)) return;                              // never during Shabbat / Yom Tov
-  const candles = state.events.filter(e => e.getDesc() === 'Candle lighting' && e.eventTime > now);
+  if (shabbatWindow(new Date(+now - 90e3))) return;            // never during Shabbat / Yom Tov (the 'now' reminder gets its 90 seconds)
+  const candles = state.events.filter(e => e.getDesc() === 'Candle lighting' && +e.eventTime + 90e3 > now);
   for (const c of candles) {
     for (const m of CANDLE_WARN) {
       const at = +c.eventTime - m * 6e4;
@@ -648,7 +648,9 @@ function announce(now) {
         if (done || announce[key]) continue;
         announce[key] = 1; try { localStorage.setItem(key, '1'); } catch (e) {}
         const chanukah = state.events.some(e => (e.getFlags() & flags.CHANUKAH_CANDLES) && ymd(e.getDate().greg(), HOME.tz) === ymd(c.eventTime, HOME.tz));
-        say(`Candle lighting is in ${m} minutes, at ${tm(c.eventTime).replace(' pm', ' P M').replace(' am', ' A M')}.` +
+        const isShabbat = c.eventTime.getDay() === 5, greet = isShabbat ? 'Shabbat shalom!' : 'Chag sameach!';
+        say(m === 0 ? `It's candle lighting time. ${greet}`
+          : `Candle lighting is in ${m} minutes, at ${tm(c.eventTime).replace(' pm', ' P M').replace(' am', ' A M')}.` +
             (chanukah ? ' Remember to light the Chanukah candles first.' : ''));
       }
     }
